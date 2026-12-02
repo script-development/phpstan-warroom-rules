@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Package lock: `illuminate/*` 13.40.0 → 13.42.0, `laravel/serializable-closure` 2.2.0, `monolog/monolog` 3.13.0, `symfony/polyfill-php85` 1.44.0, `laravel/pint` 1.32.3 and `phpunit/phpunit` 13.4.7. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - Package lock: `symfony/mailer` 8.1.10 → 8.1.12, for CVE-2026-133751 and CVE-2026-133755. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - Package lock: `illuminate/*` 13.42.0 → 13.43.0, `egulias/email-validator` 4.0.5, `phpstan/phpstan` 2.3.7, `phpunit/phpunit` 13.4.8, `infection/infection` 0.35.12, `sanmai/duoclock` 0.1.5 and `webmozart/assert` 2.5.1. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
+- Package lock: `illuminate/*` 13.43.0 → 13.44.1, `symfony/clock`, `symfony/css-selector`, `symfony/event-dispatcher`, `symfony/finder` and `symfony/mime` 8.2.0, `symfony/translation` 8.1.12 and `league/commonmark` 2.10.10. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 
