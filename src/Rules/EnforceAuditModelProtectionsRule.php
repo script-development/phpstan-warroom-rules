@@ -16,12 +16,12 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function end;
 use function explode;
 use function sprintf;
 use function str_ends_with;
-use function str_starts_with;
 
 /**
  * Enforces ADR-0001 §Append-only on audit-log models: a model recognised as an
@@ -72,6 +72,9 @@ use function str_starts_with;
  */
 final class EnforceAuditModelProtectionsRule implements Rule
 {
+    /** @var list<string> */
+    private array $auditModelNamespacePrefixes;
+
     /**
      * @param list<string> $auditModelNamespacePrefixes FQCN namespace prefixes
      *                                                  whose models are audit
@@ -84,9 +87,11 @@ final class EnforceAuditModelProtectionsRule implements Rule
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private array $auditModelNamespacePrefixes = ['App\Models\Audit'],
+        array $auditModelNamespacePrefixes = ['App\Models\Audit'],
         private array $auditModelNameSuffixes = ['AuditLog'],
-    ) {}
+    ) {
+        $this->auditModelNamespacePrefixes = NamespacePrefix::normalise($auditModelNamespacePrefixes);
+    }
 
     public function getNodeType(): string
     {
@@ -167,9 +172,7 @@ final class EnforceAuditModelProtectionsRule implements Rule
 
     /**
      * Structural-identity gate: the class short-name ends with a configured
-     * suffix, OR its FQCN sits under a configured namespace prefix. The trailing
-     * separator on the namespace match keeps `App\Models\AuditReport\X` from
-     * matching an `App\Models\Audit` prefix.
+     * suffix, OR its namespace is a configured prefix or under one.
      */
     private function matchesAuditModelIdentity(ClassReflection $classReflection): bool
     {
@@ -183,13 +186,10 @@ final class EnforceAuditModelProtectionsRule implements Rule
             }
         }
 
-        foreach ($this->auditModelNamespacePrefixes as $prefix) {
-            if ($prefix !== '' && str_starts_with($name, $prefix . '\\')) {
-                return true;
-            }
-        }
-
-        return false;
+        return NamespacePrefix::containsAny(
+            $this->auditModelNamespacePrefixes,
+            $classReflection->getNativeReflection()->getNamespaceName(),
+        );
     }
 
     /**

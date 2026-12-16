@@ -422,6 +422,20 @@ final class ForbidAdHocDateParsingRuleTest extends RuleTestCase
     }
 
     /**
+     * PHP resolves namespace names case-insensitively, so a prefix written in
+     * another case names the same boundary.
+     */
+    public function testConfiguredNamespaceIsComparedCaseFolded(): void
+    {
+        $this->ruleOverride = new ForbidAdHocDateParsingRule(self::createReflectionProvider(), ['app\domain\CLOCK']);
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AdHocDateParsing/ParsesInDomainClock.php'],
+            [],
+        );
+    }
+
+    /**
      * Control for the pair above: under the SHIPPED default the very same
      * fixture fires, so half 2's silence is the override talking and not a
      * fixture that could never have been flagged.

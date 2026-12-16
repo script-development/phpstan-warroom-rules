@@ -30,10 +30,9 @@ use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
+use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
-use function mb_rtrim;
 use function sprintf;
-use function str_starts_with;
 use function var_export;
 
 /**
@@ -128,26 +127,22 @@ use function var_export;
  */
 final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
 {
+    /** @var list<string> */
+    private array $narrowingHelperNamespacePrefixes;
+
     /**
      * @param list<string> $narrowingHelperNamespacePrefixes namespace prefixes
      *                                                       whose classes /
      *                                                       functions are
      *                                                       first-party enough to
-     *                                                       reason about (default
-     *                                                       `App\`). A trailing
-     *                                                       namespace separator is
-     *                                                       optional — `App` and
-     *                                                       `App\` behave
-     *                                                       identically, and both
-     *                                                       match on a namespace
-     *                                                       boundary so
-     *                                                       `Application\Foo` is
-     *                                                       never swept in.
+     *                                                       reason about
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private array $narrowingHelperNamespacePrefixes = ['App\\'],
-    ) {}
+        array $narrowingHelperNamespacePrefixes = ['App\\'],
+    ) {
+        $this->narrowingHelperNamespacePrefixes = NamespacePrefix::normalise($narrowingHelperNamespacePrefixes);
+    }
 
     public function getNodeType(): string
     {
@@ -345,19 +340,14 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
     }
 
     /**
-     * Namespace-boundary match — `App` and `App\` both accept `App\Support\Foo`
-     * and both reject `Application\Foo`.
+     * Matched on the owner's NAMESPACE, so a global function or class named
+     * like a prefix (`app()`) is not inside it.
      */
     private function isFirstParty(string $owner): bool
     {
-        foreach ($this->narrowingHelperNamespacePrefixes as $prefix) {
-            // `mb_rtrim`, not `rtrim`: Pint's `mb_str_functions` fixer rewrites the ASCII spelling.
-            if (str_starts_with($owner, mb_rtrim($prefix, '\\') . '\\')) {
-                return true;
-            }
-        }
+        $namespace = (new Name($owner))->slice(0, -1);
 
-        return false;
+        return $namespace !== null && NamespacePrefix::containsAny($this->narrowingHelperNamespacePrefixes, $namespace->toString());
     }
 
     /**

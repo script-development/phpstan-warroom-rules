@@ -23,17 +23,15 @@ use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function array_key_exists;
-use function array_map;
 use function implode;
 use function in_array;
-use function mb_rtrim;
 use function mb_strrpos;
 use function mb_strtolower;
 use function mb_substr;
 use function sprintf;
-use function str_starts_with;
 
 /**
  * Forbids constructing a date/time value from a STRING anywhere outside the
@@ -296,12 +294,7 @@ final class ForbidAdHocDateParsingRule implements Rule
         private ReflectionProvider $reflectionProvider,
         array $dateParsingNamespaces = ['App\Support\Time', 'App\Support\DateTime', 'App\Casts'],
     ) {
-        // `App\Casts\` and `App\Casts` name the same boundary; trimming once
-        // keeps the trailing form from being a spelling that never matches.
-        $this->dateParsingNamespaces = array_map(
-            static fn(string $prefix): string => mb_rtrim($prefix, '\\'),
-            $dateParsingNamespaces,
-        );
+        $this->dateParsingNamespaces = NamespacePrefix::normalise($dateParsingNamespaces);
     }
 
     public function getNodeType(): string
@@ -334,18 +327,7 @@ final class ForbidAdHocDateParsingRule implements Rule
     {
         $namespace = $scope->getNamespace();
 
-        if ($namespace === null) {
-            return false;
-        }
-
-        foreach ($this->dateParsingNamespaces as $prefix) {
-            // On the separator, or `App\CastsReport` would be inside `App\Casts`.
-            if ($namespace === $prefix || str_starts_with($namespace, $prefix . '\\')) {
-                return true;
-            }
-        }
-
-        return false;
+        return $namespace !== null && NamespacePrefix::containsAny($this->dateParsingNamespaces, $namespace);
     }
 
     /**
