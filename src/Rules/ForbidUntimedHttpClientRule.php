@@ -36,22 +36,18 @@ use function mb_strtolower;
  *      where `$this->http` is a promoted `Factory` property. Anchored by TYPE,
  *      so the alias (`$http` / `$httpClient` / `$client`) is irrelevant.
  *
- * A timeout is considered present when the visible chain contains a
- * `->timeout(...)` call OR a `->withOptions(...)` whose options provably carry
- * a `'timeout'` key. The options check is TYPE-aware, not AST-literal: a
- * variable holding a literal array resolves to a constant array type and is
- * seen through; an options expression whose type is NOT a constant array (a
- * computed array, a helper/config() return) is treated as POSSIBLY timed and
- * the chain DECLINES — absence is unprovable, and a false positive is the one
- * unacceptable outcome. `connectTimeout()` alone is NOT sufficient — it bounds
+ * A timeout is present when the visible chain contains a `->timeout(...)` call
+ * OR a `->withOptions(...)` whose options may carry a `'timeout'` key, read by
+ * TYPE (`withOptionsMayCarryTimeout()`). `connectTimeout()` alone is NOT
+ * sufficient — it bounds
  * the handshake, not the response, so a hung server still stalls the caller;
  * Doctrine #8 wants the request timeout.
  *
  * Doctrine source: war-room §Architectural Principles #8 — Explicit timeouts
- * on external HTTP calls. Promotion candidate for war-room enforcement queue
- * #58 (the AST-aware successor to the per-territory `ExternalHttpTimeoutTest`
- * named-list Pest tests on kendo / emmie, which detect wrong-shape on enrolled
- * classes but are blind to OMISSION — a new untimed call nobody enrolls).
+ * on external HTTP calls. It is the AST-aware successor to the per-territory
+ * `ExternalHttpTimeoutTest` named-list Pest tests, which catch the wrong shape
+ * on enrolled classes but are blind to OMISSION: a new untimed call nobody
+ * enrolls.
  *
  * CONSERVATIVE BY DESIGN — fires only when the ENTIRE chain from an entry point
  * (facade static call, or a `Factory`-typed receiver) to the send verb is
@@ -71,7 +67,7 @@ use function mb_strtolower;
  *     would be a false positive.
  *   - Timeouts configured at a DI binding (a provider binds a pre-timed client).
  *   - `->withOptions($computed)` where the options type is not a constant
- *     array — the key set is unknowable statically (see above).
+ *     array — the key set is unknowable statically.
  *   - Chain members outside the known `PendingRequest` builder surface — a
  *     `Macroable` extension (`Http::github()->get(...)`, or an intermediate
  *     `->github()`) may return a PRE-TIMED request, so an unknown method
@@ -83,11 +79,7 @@ use function mb_strtolower;
  * toward zero false positives (a false positive reddens a compliant consumer's
  * whole `phpstan` run and forces a coordinated baseline; a false negative is
  * absorbed by the surviving named-list test). The excluded surfaces remain the
- * responsibility of the per-territory named-list Pest test until a follow-up
- * widens this rule.
- *
- * Suppression: standard PHPStan inline-ignore on the identifier
- * `forbidUntimedHttpClient.missingTimeout`.
+ * responsibility of the per-territory named-list Pest test.
  *
  * @implements Rule<CallLike>
  */
@@ -162,10 +154,7 @@ final class ForbidUntimedHttpClientRule implements Rule
     }
 
     /**
-     * A chained send — `<entry>->...->get($url)`. Fires only when the receiver
-     * chain is fully visible back to a recognised entry point (the `Http`
-     * facade static call, or a `Factory`-typed receiver) AND carries no
-     * timeout. Any other / unresolved root ⇒ DECLINE (return []).
+     * A chained send — `<entry>->...->get($url)`.
      *
      * @return list<IdentifierRuleError>
      */
@@ -254,9 +243,8 @@ final class ForbidUntimedHttpClientRule implements Rule
      *     POSSIBLY timed, so the chain declines: absence is unprovable and a
      *     false positive is the one unacceptable outcome (ADR-0021).
      *
-     * The type path subsumes the old literal-`Array_` AST check (a literal
-     * resolves to a constant array type) and additionally sees through a
-     * variable holding a literal array.
+     * A variable holding a literal array resolves to a constant array type, so
+     * it is seen through.
      */
     private function withOptionsMayCarryTimeout(MethodCall|StaticCall $call, Scope $scope): bool
     {
