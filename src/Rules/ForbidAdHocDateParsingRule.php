@@ -48,10 +48,7 @@ use function str_starts_with;
  * string: a month-only bound, a `24:00` end-of-day, a bare `T` separator, an
  * IANA zone the next Action drops, a day treated as an instant. Every one of
  * those is a local, defensible decision, and the disagreement only becomes
- * visible in a report that does not balance. Measured seed: 30 of 354 crit
- * review findings in one week were date/cursor-bound semantics, each
- * re-implemented per Action; lokalekeuze PR #190 drew seven review rounds on a
- * single parser.
+ * visible in a report that does not balance.
  *
  * WHAT FIRES (three call shapes, `getNodeType()` returns `CallLike` so one
  * registration sees all of them — mirrors `EnforceCurrentUserAttributeRule`):
@@ -73,12 +70,11 @@ use function str_starts_with;
  * and its type is not provably non-string (`decodedSlotMayBeAString()`). The
  * slot is named per verb, not assumed to be argument zero: `createFromFormat`
  * decodes its `$time`, the SECOND parameter, and `create` decodes its `$year`.
- * It is addressed by parameter NAME first and by position second, because
- * since PHP 8.0 a caller may name any argument and a named one does not sit at
- * its parameter's index — `create(timezone: 'Europe/Amsterdam')` hands the
- * call no date input at all, and `create(month: 1, year: $raw)` hands it a
- * string at index 1. That one gate is what separates a decode from everything
- * else the same names can do:
+ * It is addressed by parameter NAME first and by position second, because a
+ * named argument does not sit at its parameter's index:
+ * `create(timezone: 'Europe/Amsterdam')` hands the call no date input at all,
+ * and `create(month: 1, year: $raw)` hands it a string at index 1. That one
+ * gate is what separates a decode from everything else the same names can do:
  * `Carbon::create(2026, 9, 7)` assembles a date from integers,
  * `Carbon::make($carbon)` re-wraps a value already decoded, `Carbon::create()`
  * and `date_create()` read the clock, `new CarbonImmutable(null, $tz)` is "now
@@ -89,14 +85,10 @@ use function str_starts_with;
  * a PROVEN string would exempt every one of those.
  *
  * `Carbon\CarbonInterface` extends `DateTimeInterface`, so ONE supertype check
- * covers the whole Carbon family as well as the two PHP natives — a second,
- * Carbon-specific check would be redundant and, worse, unfalsifiable: no input
- * could distinguish the two conditions, so nothing could ever prove the second
- * one still worked. That inheritance is load-bearing rather than incidental, so
- * it is asserted in the test suite (`testCarbonInterfaceExtendsTheDateTimeAnchor`)
- * instead of claimed in this docblock — a Carbon release that stopped extending
- * `DateTimeInterface` would silently narrow this rule to the two PHP natives,
- * and the assertion is what turns that into a red build.
+ * covers the Carbon family and the two PHP natives. A second, Carbon-specific
+ * check could never be proved to work: no input tells the two apart. A Carbon
+ * release that stopped extending `DateTimeInterface` would narrow this rule to
+ * the natives, so `testCarbonInterfaceExtendsTheDateTimeAnchor` asserts it.
  *
  * WHAT DOES NOT FIRE, by design — none of these decodes a string:
  *   - `now()`, `today()`, `yesterday()`, `tomorrow()`, `instance()`,
@@ -158,8 +150,7 @@ final class ForbidAdHocDateParsingRule implements Rule
      * The other half of Carbon's static factory surface: methods that return an
      * instance without interpreting any argument as a date/time string. Listing
      * them is what lets `testEveryCarbonStaticFactoryIsClassifiedAsDecodingOrNot`
-     * fail on a factory that is in NEITHER constant — the state a reviewer
-     * found by hand on the fourth consecutive round of PR #71.
+     * fail on a factory that is in NEITHER constant.
      *
      * The reason is not decoration — it is the claim the entry makes, and
      * `testNoAllowedFactoryCanDecodeAStringInADecodedSlot` checks it. Where a
@@ -226,16 +217,9 @@ final class ForbidAdHocDateParsingRule implements Rule
      * mechanism: they put the string in `$year`, and Carbon's `create()`
      * delegates to `parse()` exactly when its `$year` is a non-numeric string.
      * The gate in `decodedSlotMayBeAString()` is what turns a name here into a
-     * finding, so the list stays wide and the gate stays narrow.
-     *
-     * The same mechanism is why `createFromTime`, `createStrict` and
-     * `createSafe` are NOT here and sit on `NON_DECODING_FACTORIES` instead:
-     * a component that is not `$year` is never parsed, `?int` admits no string
-     * to parse, and a body that rejects every non-`int` component before it
-     * calls `create()` never reaches the parse branch. Each of those three
-     * carries its mechanism as its allowlist reason, and
-     * `testNoAllowedFactoryCanDecodeAStringInADecodedSlot` checks the claim by
-     * CALLING them rather than by reading their signatures.
+     * finding, so the list stays wide and the gate stays narrow. The same
+     * mechanism keeps `createFromTime`, `createStrict` and `createSafe` off it
+     * (see the class docblock).
      *
      * The slot is NOT argument zero for the `*FromFormat` family: the format
      * string sits there and the decoded value is the `$time` after it, two
@@ -244,15 +228,11 @@ final class ForbidAdHocDateParsingRule implements Rule
      * natives name it `$datetime`; every slot here is pinned against the real
      * signatures in `testEveryDecodedSlotMatchesTheParameterItNames`.
      *
-     * The list stays wide, and what keeps it COMPLETE is not care:
+     * What keeps the list COMPLETE is a test, not care:
      * `testEveryCarbonStaticFactoryIsClassifiedAsDecodingOrNot` reflects
      * Carbon's real static surface and fails on any factory that is neither a
-     * key here nor a key of `NON_DECODING_FACTORIES`. Three methods were missing
-     * while the list was maintained by hand: a reviewer named `parseFromLocale`
-     * and `createMidnightDate`, and a reflection sweep over the same surface
-     * then found `rawCreateFromFormat`, which nobody reading the list had seen.
-     * That is what moved the completeness claim out of this docblock and into a
-     * test.
+     * key here nor a key of `NON_DECODING_FACTORIES`. By hand, three were
+     * missed.
      *
      * Keys are lower-case because PHP dispatches a static method
      * case-insensitively and the lookup folds the written identifier to match.
@@ -287,9 +267,8 @@ final class ForbidAdHocDateParsingRule implements Rule
 
     /**
      * Procedural equivalents of the same decode, mapped to the same kind of
-     * slot — including the two `*_from_format` aliases of `createFromFormat`,
-     * the method the seed measured as the second-largest offender, which a list
-     * without them would have left a one-token escape hatch for. Every one of
+     * slot. The `*_from_format` aliases of `createFromFormat` are here because
+     * without them that decode is one token away from silence. Every one of
      * these spells its decoded parameter `$datetime`; the three `*_from_format`
      * shapes carry it after the format, at index 1.
      *
@@ -311,25 +290,14 @@ final class ForbidAdHocDateParsingRule implements Rule
     /**
      * @param list<string> $dateParsingNamespaces namespace prefixes inside
      *                                            which a date/time string may
-     *                                            legitimately be decoded. A
-     *                                            namespace matches when it
-     *                                            equals a prefix or continues
-     *                                            it across a separator, so
-     *                                            sub-namespaces match and
-     *                                            `App\CastsReport` does not.
-     *                                            The default names the two
-     *                                            boundary doors of ADR-0020
-     *                                            Amd 1 — a dedicated decode
-     *                                            helper and the row-to-model
-     *                                            cast.
+     *                                            be decoded
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
         array $dateParsingNamespaces = ['App\Support\Time', 'App\Support\DateTime', 'App\Casts'],
     ) {
-        // A configured `App\Casts\` and `App\Casts` name the same boundary.
-        // Normalising once here keeps the separator test below from treating
-        // the trailing form as a second, never-matching spelling.
+        // `App\Casts\` and `App\Casts` name the same boundary; trimming once
+        // keeps the trailing form from being a spelling that never matches.
         $this->dateParsingNamespaces = array_map(
             static fn(string $prefix): string => mb_rtrim($prefix, '\\'),
             $dateParsingNamespaces,
@@ -362,11 +330,6 @@ final class ForbidAdHocDateParsingRule implements Rule
         return [];
     }
 
-    /**
-     * Containing-class gate. A class whose namespace starts with a configured
-     * prefix is where the decode BELONGS, so the rule stays silent there and
-     * nowhere else.
-     */
     private function insideBoundaryNamespace(Scope $scope): bool
     {
         $namespace = $scope->getNamespace();
@@ -376,10 +339,7 @@ final class ForbidAdHocDateParsingRule implements Rule
         }
 
         foreach ($this->dateParsingNamespaces as $prefix) {
-            // The separator is what makes this a NAMESPACE test rather than a
-            // character-prefix test: without it `App\CastsReport` is inside
-            // `App\Casts` and every namespace sharing an opening substring
-            // with a boundary silently inherits its exemption.
+            // On the separator, or `App\CastsReport` would be inside `App\Casts`.
             if ($namespace === $prefix || str_starts_with($namespace, $prefix . '\\')) {
                 return true;
             }
@@ -509,21 +469,6 @@ final class ForbidAdHocDateParsingRule implements Rule
      * The TYPE that reaches the decoded slot, addressed by NAME first and by
      * position second. Null means no argument reaches the slot at all.
      *
-     * `ForbidCredentialCastBypassRule::argumentAt()` is the reader this one was
-     * modelled on, and is no longer the same shape. That one hands back an `Arg`
-     * and its caller reads the type of the argument's value, which holds only
-     * while every argument fills exactly one parameter; this one returns a TYPE
-     * because an unpack breaks that correspondence. The sibling carries the same
-     * blind spot on a payload spread, and WR-1307 holds it together with the
-     * question of whether either rule should read PHPStan's own resolved
-     * parameter binding instead of mapping arguments by hand.
-     *
-     * A named argument does not sit at its parameter's position:
-     * `create(month: 1, year: $raw)` puts the decoded value at index 1, so
-     * reading index 0 finds an integer and the parse passes silently, while
-     * `create(timezone: 'Europe/Amsterdam')` puts a string at index 0 that is
-     * not a date input at all and is reported for it.
-     *
      * A TYPE rather than an `Arg`, because an unpacked argument breaks the
      * one-argument-one-parameter correspondence the AST otherwise has. Spread
      * an array into a call and php-parser carries ONE `Arg` whose value is the
@@ -531,7 +476,10 @@ final class ForbidAdHocDateParsingRule implements Rule
      * type asks "is this array a string", the analyser answers a confident no,
      * and `Carbon::parse(...$raw)` decodes a string in silence. The slot's type
      * has to come from INSIDE the unpacked array, at the offset the slot
-     * actually lands on.
+     * actually lands on. `ForbidCredentialCastBypassRule::argumentAt()` returns
+     * an `Arg` and carries that blind spot on a payload spread; WR-1307 holds it,
+     * with whether both rules should read PHPStan's resolved parameter binding
+     * instead of mapping arguments by hand.
      *
      * @param list<string> $names accepted spellings of the parameter, because
      *                            Carbon and the two PHP natives disagree on
