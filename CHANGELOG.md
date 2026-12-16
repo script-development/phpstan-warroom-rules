@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ForbidInlineArrayJsonResponseInControllersRule`: docblocks pruned to their reasons, 261 → 186 lines. No code token changed. **Versioning:** none.
 - `ForbidUntimedHttpClientRule` and `ForbidRawExceptionMessageInResponseRule`: docblocks pruned to their reasons, 324 → 312 and 480 → 464 lines. No code token or docblock tag changed. **Versioning:** none.
 - `ForbidEloquentMutationInControllersRule`: docblocks pruned to their reasons, 376 → 266 lines. No code token changed. **Versioning:** none.
+- `ForbidAdHocDateParsingRule`: docblocks pruned to their reasons, 666 → 614 lines. No code token or docblock tag changed. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 
