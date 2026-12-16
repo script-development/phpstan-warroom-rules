@@ -298,6 +298,24 @@ final class EnforceAuditModelProtectionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testGlobalNamespaceModelIsOutOfScopeByDefault(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/AuditModelProtections/GlobalLedgerEntry.php'], []);
+    }
+
+    public function testEmptyNamespacePrefixNamesTheGlobalNamespace(): void
+    {
+        $this->ruleOverride = new EnforceAuditModelProtectionsRule(
+            $this->createReflectionProvider(),
+            auditModelNamespacePrefixes: [''],
+        );
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditModelProtections/GlobalLedgerEntry.php'],
+            [[sprintf(self::HAS_FACTORY, 'GlobalLedgerEntry'), 13]],
+        );
+    }
+
     public function testRuleResolvesFromExtensionNeonAndFires(): void
     {
         // End-to-end pin on the extension.neon registration path consumers use:
