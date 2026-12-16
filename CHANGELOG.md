@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Package lock: `colinodell/json5` 3.0.0 → 3.1.0, for GHSA-3xg7-cw94-2qmp. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - `ForbidInlineArrayJsonResponseInControllersRule`: docblocks pruned to their reasons, 261 → 186 lines. No code token changed. **Versioning:** none.
 - `ForbidUntimedHttpClientRule` and `ForbidRawExceptionMessageInResponseRule`: docblocks pruned to their reasons, 324 → 312 and 480 → 464 lines. No code token or docblock tag changed. **Versioning:** none.
+- `ForbidEloquentMutationInControllersRule`: docblocks pruned to their reasons, 376 → 266 lines. No code token changed. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 
