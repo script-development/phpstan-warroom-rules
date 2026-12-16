@@ -112,11 +112,10 @@ use function str_starts_with;
  *     identifier `forbidRawExceptionMessageInResponse.rawMessageInResponse` is
  *     the alternative.
  *
- * Out of scope (deliberately, for v1):
+ * Out of scope (deliberately):
  *
  *   - `getTraceAsString()` / `__toString()` / other Throwable accessors — the
- *     confirmed leak surface is `getMessage()` and the Throwable itself; a
- *     future minor can widen the accessor set.
+ *     confirmed leak surface is `getMessage()` and the Throwable itself.
  *   - Sinks passed a Throwable through a helper/formatter call
  *     (`Response::error($this->format($e))`) — the type at the sink boundary is
  *     the formatter's return, not a Throwable; a false negative is accepted
@@ -169,23 +168,10 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
     private array $sinks;
 
     /**
-     * @param list<string> $rawExceptionMessageSinks    additional client-facing
-     *                                                  sink signatures in
-     *                                                  `FQCN::method` form (e.g. a
-     *                                                  consumer's persist-error
-     *                                                  setter). Merged with the
-     *                                                  built-in `Response::error`
-     *                                                  default; empty by default so
-     *                                                  the rule is safe to adopt.
-     *                                                  A malformed entry throws.
-     * @param list<string> $safeMessageExceptionClasses exception FQCNs whose
-     *                                                  messages are proven
-     *                                                  app-authored (arch-test-
-     *                                                  pinned in the consuming
-     *                                                  territory) — their
-     *                                                  `getMessage()` is exempt;
-     *                                                  the Throwable itself never
-     *                                                  is. Empty by default.
+     * @param list<string> $rawExceptionMessageSinks    `FQCN::method` sinks added
+     *                                                  to the default; a malformed
+     *                                                  entry throws
+     * @param list<string> $safeMessageExceptionClasses see the class docblock
      */
     public function __construct(
         array $rawExceptionMessageSinks = [],
@@ -209,10 +195,8 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
             return [];
         }
 
-        // Mandatory exclusion — a logger call is the remediation, not a leak.
-        // Short-circuits before sink matching so a broad consumer sink can never
-        // criminalize server-side logging. (`report()` is a FuncCall, never
-        // examined here, so it is structurally out of scope already.)
+        // Before sink matching, so a broad consumer sink can never turn
+        // server-side logging into a finding.
         if ($this->isLoggerCall($node, $scope)) {
             return [];
         }
