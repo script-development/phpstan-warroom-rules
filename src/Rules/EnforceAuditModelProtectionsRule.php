@@ -33,16 +33,11 @@ use function str_starts_with;
  *
  * Doctrine source: ADR-0001 §Append-only (Audit Logging System).
  *
- * This is a denylist-INVERSION rule (war-room enforcement queue #46). The
- * arch-test predecessors it supersedes enumerate audit models by a
- * hand-maintained class list (kendo `tests/Arch/AuditTest.php` — 13 FQCNs) or a
- * namespace directory sweep (entreezuil `tests/Architecture/AuditTest.php`,
- * ublgenie `tests/Arch/AuditTest.php` — `App\Models\Audit\*`) and then check
- * `HasFactory` / `SoftDeletes` / `UPDATED_AT`. A hand-maintained list silently
- * exempts every future audit model added outside the list — the exact
- * omission-escape failure the inversion closes. Here the scan discovers audit
- * models by structural identity and flags any that lacks a protection; nothing
- * escapes by being forgotten.
+ * This is a denylist-INVERSION rule. The arch tests it supersedes enumerate
+ * audit models by a hand-maintained class list or a directory sweep, and a
+ * hand-maintained list silently exempts every audit model added outside it.
+ * Here the scan discovers audit models by structural identity and flags any
+ * that lacks a protection; nothing escapes by being forgotten.
  *
  * Discovery (structural identity — a developer cannot drop coverage without
  * renaming the model, unlike keying on a protection the developer might forget):
@@ -53,11 +48,9 @@ use function str_starts_with;
  *      (`auditModelNameSuffixes`, default `['AuditLog']`) OR the class FQCN
  *      sits under any configured namespace prefix
  *      (`auditModelNamespacePrefixes`, default `['App\Models\Audit']`). The two
- *      signals are a UNION so both fleet identification strategies are covered:
- *      kendo scatters `*AuditLog` models across `App\Models` + `App\Models\
- *      Central` (suffix signal); entreezuil / ublgenie collect them under
- *      `App\Models\Audit\*` including non-`AuditLog`-suffixed channel logs like
- *      `AuthEventLog` / `SmsEventLog` (namespace signal).
+ *      signals are a UNION because the fleet uses both: `*AuditLog` models
+ *      scattered across namespaces, and an `App\Models\Audit\*` namespace that
+ *      also holds logs named otherwise (`AuthEventLog`).
  *
  * Protections checked (each fires independently — a model missing several
  * protections yields several errors at the class line):
@@ -67,21 +60,13 @@ use function str_starts_with;
  *
  * Trait detection is transitive: a trait used by the model, by any ancestor
  * class, or by a trait-of-a-trait all count, so an inherited `HasFactory` on an
- * abstract base is caught at the concrete leaf. `UPDATED_AT` is read via
- * reflection constant lookup — the framework `Model` base defines
- * `const UPDATED_AT = 'updated_at'`, so a model that never overrides it to
- * `null` is flagged (the append-only tell every seed model declares).
+ * abstract base is caught at the concrete leaf. `UPDATED_AT` and the
+ * timestamps switch are read as `updatedAtIsDisabled()` says.
  *
- * Configuration expresses PATTERNS, never enumerated class names — no consumer
- * class name is ever hardcoded in this rule body, preserving the package's
- * "never by name inside the rule" convention. A consumer whose audit models use
- * a different suffix (e.g. a channel-log family) or namespace overrides the
- * parameters. A model that disables timestamps wholesale
- * (`public $timestamps = false;`) never writes `updated_at` at all and is
- * recognised natively as satisfying the updated_at protection — no
- * `ignoreErrors` suppression needed; a remaining genuine non-audit false
- * positive is suppressed per-file via `ignoreErrors` keyed on the specific
- * identifier.
+ * Configuration expresses PATTERNS, never class names (the package's "never by
+ * name inside the rule" convention). A consumer whose audit models use another
+ * suffix or namespace overrides the parameters; a genuine non-audit false
+ * positive is suppressed per file via `ignoreErrors` on its identifier.
  *
  * @implements Rule<InClassNode>
  */
@@ -130,17 +115,9 @@ final class EnforceAuditModelProtectionsRule implements Rule
         // an enum) is not an audit model. Only Eloquent models carry the
         // trait / timestamp surface these protections govern.
         //
-        // Resolves `Model` to a `ClassReflection` and calls
-        // `isSubclassOfClass()` (the non-deprecated form; `isSubclassOf(string)`
-        // is `@deprecated` in PHPStan 2.2+ and removed in 3.x). The two guards
-        // reproduce the deprecated string form's body exactly
-        // (`if (!hasClass($fqcn)) return false; return isSubclassOfClass(...)`),
-        // preserving the no-op: a `Model`-absent tree, or a class that is not a
-        // Model subtype, silently does not fire (the non-Laravel-consumer
-        // guarantee). The `hasClass` guard is belt-and-suspenders — this
-        // package requires `illuminate/database`, so `Model` is resolvable in
-        // every real consumer env, and the reachable no-op is the
-        // not-a-subclass branch below.
+        // `isSubclassOf(string)` is deprecated in PHPStan 2.2+; these two
+        // guards are its body. The `hasClass` guard keeps a tree without
+        // `Model` silent, though `illuminate/database` is a requirement.
         if (!$this->reflectionProvider->hasClass(Model::class)) {
             return [];
         }
