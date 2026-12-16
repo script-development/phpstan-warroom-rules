@@ -122,7 +122,7 @@ final class ForbidEloquentMutationInControllersRule implements Rule
     {
         $namespace = $scope->getNamespace();
 
-        if ($namespace === null || !$this->namespaceIsController($namespace)) {
+        if ($namespace === null || !NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace)) {
             return [];
         }
 
@@ -149,11 +149,6 @@ final class ForbidEloquentMutationInControllersRule implements Rule
         }
 
         return [$this->buildError($classReflection->getName(), $violation)];
-    }
-
-    private function namespaceIsController(string $namespace): bool
-    {
-        return NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace);
     }
 
     /**
