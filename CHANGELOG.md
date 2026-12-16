@@ -19,8 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Package lock: `illuminate/*` 13.44.1 → 13.45.0, `league/commonmark` 2.10.11 and `nesbot/carbon` 3.15.2. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - `ForbidEloquentMutationInControllersRule`, `ForbidInlineArrayJsonResponseInControllersRule` and `ForbidResourceWrappedInJsonResponseRule`: the private `namespaceIsController()` wrapper each copied by hand is gone; each calls `NamespacePrefix::containsAny()` directly, as `EnforceCurrentUserAttributeRule` does. **Versioning:** none.
 - Package lock: `colinodell/json5` 3.0.0 → 3.1.0, for GHSA-3xg7-cw94-2qmp. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
+- `ForbidCredentialCastBypassRule`: history cut from its docblocks (the seed story, the dated inert measurement, the shapes once listed as limits) and one paragraph told twice now told once, 2077 → 2066 lines. No code token or docblock tag changed. **Versioning:** none.
 - `ForbidInlineArrayJsonResponseInControllersRule`: docblocks pruned to their reasons, 261 → 186 lines. No code token changed. **Versioning:** none.
+- `ForbidUntimedHttpClientRule` and `ForbidRawExceptionMessageInResponseRule`: docblocks pruned to their reasons, 324 → 312 and 480 → 464 lines. No code token or docblock tag changed. **Versioning:** none.
 - `ForbidEloquentMutationInControllersRule`: docblocks pruned to their reasons, 376 → 266 lines. No code token changed. **Versioning:** none.
+- `ForbidAdHocDateParsingRule`: docblocks pruned to their reasons, 666 → 614 lines. No code token or docblock tag changed. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 

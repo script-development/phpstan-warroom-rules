@@ -69,10 +69,8 @@ use function strcasecmp;
  * in the column verbatim — no hash, no encryption, no exception, and a green
  * test suite, because a test that reads the column back gets exactly what it
  * wrote. The failure is silent at every layer and is only ever discovered by
- * reading the database. Seed: lokalekeuze PR #65, where `ReissueVoucherAction`
- * wrote through the model by CHOICE while `BlockVoucherAction`'s builder idiom
- * sat one file away — nothing but author preference separated the safe site
- * from the unsafe one.
+ * reading the database, and nothing but author preference separates the
+ * model idiom from the builder one, often a file apart.
  *
  * Detection has three independent halves, and the rule stays SILENT unless all
  * three resolve — a credential-flavoured false positive spends the gate's
@@ -206,7 +204,8 @@ use function strcasecmp;
  * ancestry and letting the leaf win reads plausible and was wrong on NINE of the
  * twenty-three shapes `CastDispatchShapes.php` first held — eight inventing a
  * credential cast the model does not have, the ninth calling a readable
- * declaration unreadable. Resolving the method half by first match over the imported traits
+ * declaration unreadable, each masked in the obvious fixtures by a key
+ * collision. Resolving the method half by first match over the imported traits
  * instead is wrong on two OTHERS, which is the point of keeping shapes for both
  * mistakes: a table that only refutes the reading you have already abandoned
  * measures nothing. The test beside that fixture computes its expectation from
@@ -245,11 +244,7 @@ use function strcasecmp;
  * All are reported REGARDLESS of the payload, because with an incomplete map
  * the rule cannot claim the payload is clean. Treating any of them as "declares
  * no casts" would fail OPEN on exactly the models this rule exists to guard,
- * and would make MISSING indistinguishable from FAILED. The body-with-no-return
- * shape is the one that HAD no identifier and did exactly that: measured inert
- * on three consumer territories on 2026-09-16, one of them under a full project
- * run, reporting `[OK] No errors` over four injected plaintext-credential
- * writes.
+ * and would make MISSING indistinguishable from FAILED.
  *
  * A cast counts as credential-bearing when its caster — the part before the
  * first colon, as Laravel's `parseCasterClass()` reads it — is `hashed`,
@@ -266,8 +261,6 @@ use function strcasecmp;
  * knowingly stays silent on. Nothing may be parked here to excuse a false
  * POSITIVE: a rule that invents a credential cast blocks a correct write, and on
  * a security rule that spends the gate's authority faster than a missed catch.
- * Three shapes that once lived here as "documented limits" were false positives
- * and were fixed instead.
  *
  *   - **A cast value built by a call** — `AsEncryptedCollection::of(X::class)`,
  *     `AsCollection::using(…)`, a concatenation. The caster is not a literal,
@@ -889,11 +882,7 @@ final class ForbidCredentialCastBypassRule implements Rule
      * property half for any column both declare — regardless of the order the
      * two appear in the source file.
      *
-     * Measured against PHP's own answer over the twenty-three declaration shapes
-     * `CastDispatchShapes.php` first held (war-room enforcement #217): reading
-     * this as "merge every declaration, leaf wins" was wrong on nine of them — eight
-     * inventing a credential cast, one calling a readable declaration
-     * unreadable — each masked in the obvious fixtures by a key collision.
+     * Why not "merge every declaration, leaf wins": see the class docblock.
      *
      * @return array{casts: array<string, string>, encrypted: list<string>, unreadable: list<string>, incomplete: list<string>, missing: bool}
      */
