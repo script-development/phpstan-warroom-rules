@@ -94,7 +94,7 @@ final class ForbidInlineArrayJsonResponseInControllersRule implements Rule
     {
         $namespace = $scope->getNamespace();
 
-        if ($namespace === null || !$this->namespaceIsController($namespace)) {
+        if ($namespace === null || !NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace)) {
             return [];
         }
 
@@ -109,11 +109,6 @@ final class ForbidInlineArrayJsonResponseInControllersRule implements Rule
         }
 
         return [$this->buildError($node)];
-    }
-
-    private function namespaceIsController(string $namespace): bool
-    {
-        return NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace);
     }
 
     /**
