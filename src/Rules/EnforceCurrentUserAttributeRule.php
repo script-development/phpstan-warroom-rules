@@ -30,24 +30,20 @@ use function sprintf;
  * Use the #[\Illuminate\Container\Attributes\CurrentUser] container attribute on the
  * method parameter instead — eliminates the nullable-then-assert dance.
  *
- * Scoped to classes whose namespace starts with ANY of the configured
- * `controllerNamespacePrefixes` (default `['App\Http\Controllers']`). A
- * consumer that ships controllers under a divergent namespace (e.g. emmie's
- * `App\Http\Client\Controllers` / `App\Http\Admin\Controllers`) opts them in
- * by adding the prefix to `controllerNamespacePrefixes` in its `phpstan.neon`
- * — mirrors the `formRequestBaseClass` / `resourceDataBaseClass` parameter
- * precedent. FormRequest (`App\Http\Requests`) is excluded by design —
- * container-attribute injection does not apply to FormRequest::rules() /
- * toDto() / authorize() invocations.
- * Middleware (`App\Http\Middleware`), services, Actions (`App\Actions`), jobs,
- * and console commands are likewise out of scope: each context has its own
- * canonical resolution path (constructor DI for Actions, authenticated payload
- * threading for jobs, etc.).
+ * Scoped to classes whose namespace is under one of the configured
+ * `controllerNamespacePrefixes` (default `['App\Http\Controllers']`); a
+ * consumer with controllers elsewhere adds its prefix in `phpstan.neon`.
+ * Controllers are found by namespace because consumer controllers are
+ * base-less `final` classes, so an ancestry walk catches nothing. FormRequest
+ * (`App\Http\Requests`) is excluded by design: container-attribute injection
+ * does not apply to its `rules()` / `toDto()` / `authorize()` calls.
+ * Middleware, services, Actions, jobs and console commands are out of scope
+ * too: each has its own resolution path (constructor DI for Actions, the
+ * authenticated payload threaded into jobs).
  *
  * Detection (four call shapes branch in `processNode`):
  *   1. `MethodCall` — receiver type is a (subtype of) `Illuminate\Http\Request`
- *      and method name is `user`. Type-based via `ObjectType::isSuperTypeOf()`,
- *      mirroring `EnforceAuditSnapshotOnRetryRule::receiverIsConnectionInterface()`.
+ *      and method name is `user`.
  *   2. `MethodCall` — receiver is a `FuncCall` to `auth()` and method name is
  *      `user`. AST-shape match (the helper has no class to type-check against
  *      in a stub-only fixture environment).
@@ -60,20 +56,8 @@ use function sprintf;
  *      (`$this->auth->guard('api')->user()`) stays out, as
  *      `Auth::guard('api')->user()` does.
  *
- * Containing-class gate (applied to every branch): the rule fires only
- * when `$scope->getNamespace()` starts with a configured controller prefix
- * (default `App\Http\Controllers`). This
- * mirrors `ForbidEloquentMutationInControllersRule` and the canonical
- * "controllers are identified by the `App\Http\Controllers` namespace"
- * convention — consumer controllers are base-less `final` classes with no
- * `extends Controller`, so an ancestry walk catches nothing. Out-of-scope
- * namespaces (FormRequest in `App\Http\Requests`, middleware in
- * `App\Http\Middleware`, Actions in `App\Actions`, jobs, services) return
- * silently because their namespaces do not start with the controller prefix.
- *
- * Implementation note: `getNodeType()` returns `CallLike::class` so the rule
- * sees both `MethodCall` and `StaticCall` in a single registration — mirrors
- * the `LogRule` v0.3.0 expansion shape.
+ * `getNodeType()` returns `CallLike::class` so one registration sees both
+ * `MethodCall` and `StaticCall`.
  *
  * Doctrine source: war-room §Architectural Principles — Explicit over implicit.
  *
@@ -91,17 +75,7 @@ final class EnforceCurrentUserAttributeRule implements Rule
     private array $controllerNamespacePrefixes;
 
     /**
-     * @param list<string> $controllerNamespacePrefixes namespace prefixes whose
-     *                                                  classes are treated as
-     *                                                  controllers (matched on the
-     *                                                  namespace boundary); the
-     *                                                  default reproduces the
-     *                                                  canonical
-     *                                                  `App\Http\Controllers`
-     *                                                  gate. Consumers with
-     *                                                  sub-namespaced
-     *                                                  controllers add their
-     *                                                  prefixes from config.
+     * @param list<string> $controllerNamespacePrefixes
      */
     public function __construct(
         array $controllerNamespacePrefixes = ['App\Http\Controllers'],
@@ -131,16 +105,6 @@ final class EnforceCurrentUserAttributeRule implements Rule
         return [];
     }
 
-    /**
-     * Containing-class gate: the rule fires only inside methods of a class
-     * whose namespace starts with `App\Http\Controllers`. FormRequest
-     * (`App\Http\Requests`), middleware (`App\Http\Middleware`), services,
-     * Actions (`App\Actions`), jobs, and console commands are silent because
-     * their namespaces do not start with the controller prefix. Mirrors
-     * `ForbidEloquentMutationInControllersRule` — consumer controllers are
-     * base-less `final` classes, so an ancestry walk to a base Controller
-     * catches nothing.
-     */
     private function insideControllerMethod(Scope $scope): bool
     {
         $namespace = $scope->getNamespace();
@@ -199,11 +163,6 @@ final class EnforceCurrentUserAttributeRule implements Rule
         return [$this->buildError('Auth::user()')];
     }
 
-    /**
-     * Type-based receiver gate for shape 1: `$scope->getType($node->var)` must
-     * be a (subtype of) `Illuminate\Http\Request`. Mirrors the canonical type
-     * pattern in `EnforceAuditSnapshotOnRetryRule::receiverIsConnectionInterface()`.
-     */
     private function receiverIsRequest(MethodCall $node, Scope $scope): bool
     {
         $receiverType = $scope->getType($node->var);
