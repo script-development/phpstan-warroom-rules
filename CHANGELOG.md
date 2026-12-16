@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Package lock: `illuminate/*` 13.43.0 → 13.44.1, `symfony/clock`, `symfony/css-selector`, `symfony/event-dispatcher`, `symfony/finder` and `symfony/mime` 8.2.0, `symfony/translation` 8.1.12 and `league/commonmark` 2.10.10. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - Package lock: `illuminate/*` 13.44.1 → 13.45.0, `league/commonmark` 2.10.11 and `nesbot/carbon` 3.15.2. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 - Package lock: `colinodell/json5` 3.0.0 → 3.1.0, for GHSA-3xg7-cw94-2qmp. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
+- `ForbidInlineArrayJsonResponseInControllersRule`: docblocks pruned to their reasons, 261 → 186 lines. No code token changed. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 
