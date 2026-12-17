@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ForbidUntimedHttpClientRule` and `ForbidRawExceptionMessageInResponseRule`: docblocks pruned to their reasons, 324 → 312 and 480 → 464 lines. No code token or docblock tag changed. **Versioning:** none.
 - `ForbidEloquentMutationInControllersRule`: docblocks pruned to their reasons, 376 → 266 lines. No code token changed. **Versioning:** none.
 - `ForbidAdHocDateParsingRule`: docblocks pruned to their reasons, 666 → 614 lines. No code token or docblock tag changed. **Versioning:** none.
+- Package lock: `phpstan/phpstan` 2.3.7 → 2.4.0, `illuminate/*` 13.46.0 and 13.47.0, `nikic/php-parser` 5.10.0, `phpunit/phpunit` 13.5.2, `infection/infection` 0.35.15, `league/commonmark` 2.10.13, `monolog/monolog` 3.14.0 and `symfony/translation` 8.1.15. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
 ## [0.13.1] — 2026-11-10
 
