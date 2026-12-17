@@ -277,6 +277,45 @@ final class EnforceAuditModelProtectionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testNamespacePrefixIsComparedCaseFolded(): void
+    {
+        // PHP resolves namespace names case-insensitively, so `app\ledger`
+        // names the namespace `App\Ledger\PaymentRecord` lives in, and a
+        // trailing separator names the same namespace.
+        $this->ruleOverride = new EnforceAuditModelProtectionsRule(
+            $this->createReflectionProvider(),
+            auditModelNamespacePrefixes: ['app\ledger\\'],
+        );
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditModelProtections/PaymentRecord.php'],
+            [
+                [
+                    sprintf(self::HAS_FACTORY, 'App\Ledger\PaymentRecord'),
+                    18,
+                ],
+            ],
+        );
+    }
+
+    public function testGlobalNamespaceModelIsOutOfScopeByDefault(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/AuditModelProtections/GlobalLedgerEntry.php'], []);
+    }
+
+    public function testEmptyNamespacePrefixNamesTheGlobalNamespace(): void
+    {
+        $this->ruleOverride = new EnforceAuditModelProtectionsRule(
+            $this->createReflectionProvider(),
+            auditModelNamespacePrefixes: [''],
+        );
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditModelProtections/GlobalLedgerEntry.php'],
+            [[sprintf(self::HAS_FACTORY, 'GlobalLedgerEntry'), 13]],
+        );
+    }
+
     public function testRuleResolvesFromExtensionNeonAndFires(): void
     {
         // End-to-end pin on the extension.neon registration path consumers use:

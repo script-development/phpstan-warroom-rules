@@ -232,6 +232,20 @@ final class ForbidSentinelFallbackOnNarrowingHelperRuleTest extends RuleTestCase
         );
     }
 
+    public function testConfiguredNamespaceIsComparedCaseFolded(): void
+    {
+        // PHP resolves namespace names case-insensitively.
+        $this->ruleOverride = new ForbidSentinelFallbackOnNarrowingHelperRule(
+            $this->createReflectionProvider(),
+            ['application\SUPPORT'],
+        );
+
+        $this->analyse(
+            [self::STUBS, __DIR__ . '/../Fixtures/SentinelFallbackOnNarrowingHelper/ForeignNamespaceHelper.php'],
+            [[sprintf(self::MESSAGE, 'Application\Support\ImposterReader::text', '??', "''"), 19]],
+        );
+    }
+
     public function testRuleResolvesFromExtensionNeonAndFires(): void
     {
         // Container-resolved: exercises the SHIPPED

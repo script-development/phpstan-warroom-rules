@@ -122,7 +122,7 @@ final class ForbidResourceWrappedInJsonResponseRule implements Rule
     {
         $namespace = $scope->getNamespace();
 
-        if ($namespace === null || !$this->namespaceIsController($namespace)) {
+        if ($namespace === null || !NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace)) {
             return [];
         }
 
@@ -139,16 +139,6 @@ final class ForbidResourceWrappedInJsonResponseRule implements Rule
         }
 
         return [$this->buildError($node)];
-    }
-
-    /**
-     * True when `$namespace` starts with ANY configured controller prefix.
-     * Sub-namespaces (`App\Http\Controllers\Central`) match the canonical
-     * `App\Http\Controllers` prefix naturally.
-     */
-    private function namespaceIsController(string $namespace): bool
-    {
-        return NamespacePrefix::containsAny($this->controllerNamespacePrefixes, $namespace);
     }
 
     /**

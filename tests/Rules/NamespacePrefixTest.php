@@ -31,6 +31,8 @@ final class NamespacePrefixTest extends TestCase
         yield 'a sibling sharing the opening characters, in another case' => ['App\Actions', 'app\actionslegacy', false];
         yield 'the parent namespace' => ['App\Actions', 'App', false];
         yield 'an unrelated namespace' => ['App\Actions', 'App\Http\Controllers', false];
+        yield 'an empty prefix, the global namespace' => ['', '', true];
+        yield 'an empty prefix, a named namespace' => ['', 'App', false];
     }
 
     #[DataProvider('cases')]
