@@ -44,8 +44,8 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidCredentialDerivedCacheKeyRule` | War-room §Rotation-invariant cache keys (#10) | `forbidCredentialDerivedCacheKey.keyFromEncryptedAttribute` / `.castMapUnreadable` | v0.11.0 |
 | `ForbidSwallowedBroadExceptionRule` | War-room §Explicit over implicit (#1); adjacent to ADR-0048 | `forbidSwallowedBroadException.swallowed` | v0.12.0 |
 | `ForbidPlaceholderBodyRule` | War-room §Explicit over implicit (#1) | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | v0.12.0 |
-| `ForbidMixedConfigInjectionRule` | ADR-0016 § Type Safety | `forbidMixedConfigInjection.untypedConfigParameter` | Unreleased |
-| `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | Unreleased |
+| `ForbidMixedConfigInjectionRule` | ADR-0016 § Type Safety | `forbidMixedConfigInjection.untypedConfigParameter` | v0.14.0 |
+| `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | v0.14.0 |
 | `ConnectionTransactionReturnTypeExtension` | (type extension, no rule) | — | v0.1.0 |
 
 What each rule flags, and why, is in its class docblock and the README. What neither holds:
