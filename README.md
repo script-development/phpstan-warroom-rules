@@ -62,6 +62,7 @@ includes:
 | `ForbidSwallowedBroadExceptionRule` | `forbidSwallowedBroadException.swallowed` | A `catch` of `Throwable` / `Exception` / `Error` rethrows, reports, or reads the exception it caught. |
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | No `// ... existing code ...` comment and no body that only throws "not implemented". |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
+| `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
 
 ### Rule details
 
@@ -92,6 +93,7 @@ includes:
 | `ForbidSwallowedBroadExceptionRule` | `forbidSwallowedBroadException.swallowed` | `catch` clauses naming `Throwable`, `Exception` or `Error` (resolved FQCN, case-folded; alone or in a union) | Error when the body, nested closures included, has no `throw`, no reporting call (a call that resolves to the global `report()` / `report_if()` / `report_unless()` / `logger()` / `info()` helper, so a same-namespace function of that name does not count, a static call on the `Log` facade, a call on a receiver typed `Psr\Log\LoggerInterface`) and never reads the caught variable. A narrow catch never fires. See below. |
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | Function, method and closure bodies | Error on a comment of at most eight words that marks elided code (`// ... existing code ...`, `// rest of the method unchanged`, `// your logic goes here`), and on a body whose only statement throws a new exception whose literal message says it is not written yet (`Not implemented`, `TODO: …`, `stub`) or, with no message, whose class name contains `NotImplemented`. See below. |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
+| `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
 
 ### `EnforceActionTransactionsRule` — write-method list
 
@@ -510,6 +512,16 @@ Credit: the broad-type set and the "the failure goes nowhere" framing follow `Sw
 The rule reads two artefacts an agent leaves when it makes code compile instead of writing it. Both phrase lists are constants in the rule, taken from `PlaceholderImplementationRule` (SL112) of [heyosseus/sloppy](https://github.com/heyosseus/sloppy) (MIT).
 
 Only line (`//`, `#`) and block (`/* */`) comments are read; a docblock (`/** */`) is documentation and never an elision, wherever it sits. Silent by design: a bare `// ...` (Laravel's "intentionally empty"), a comment longer than eight words (prose about the code, not a hole in it), the same text inside a string literal or a docblock, an abstract or interface method, an empty body, a message that names a reason (`Method not implemented by Laravel.`, `Cannot stub a final class`), and a throw that is not the body's only statement. A comment inside a nested closure or anonymous class is reported once, against that body. A docblock on a nested declaration (a function or class declared inside a body) belongs to that declaration and is never read; so does a plain comment written directly above one. Not ported from sloppy: its "TODO over an empty or constant return" check.
+
+### `ForbidNegatedMultiValueExpectationRule` — what it matches, and `toHaveKeys`
+
+The receiver is matched by type: `Pest\Expectation` declares `$not` as `Pest\Expectations\OppositeExpectation`. After an assertion such as `toBeArray()`, Pest's own declarations leave PHPStan without a type for `->not` (`Pest\Mixins\Expectation` declares none), so there a `->not` is matched by name, in a chain whose last typed link is a Pest expectation. Another class's `not` and `toContain()` never match.
+
+`->not->toHaveKeys([a, b])` is not reported: `OppositeExpectation` has its own `toHaveKeys()`, which checks one key at a time and fails on the first one present.
+
+The fix is one negation per value: `->not->toContain(a)->not->toContain(b)`. A value that was only an explanation goes in a message instead, such as `expect(str_contains($text, $secret))->toBeFalse('the secret never reaches the log')`.
+
+The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` leaves `tests/` out can run a second analysis over `tests/` that loads only this rule.
 
 ### Action namespace assumption
 
