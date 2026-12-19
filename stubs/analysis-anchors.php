@@ -53,3 +53,18 @@ namespace Illuminate\Session;
 
 // `Support\FacadeServices` names it; `illuminate/session` is not a dependency either.
 class SessionManager {}
+
+namespace Pest;
+
+// `ForbidNegatedMultiValueExpectationRule` names it; `pestphp/pest` is not a dependency either.
+final class Expectation {}
+
+namespace Pest\Expectations;
+
+// `ForbidNegatedMultiValueExpectationRule` names it, as above.
+final class OppositeExpectation {}
+
+namespace Pest\Mixins;
+
+// `ForbidNegatedMultiValueExpectationRule` names it, as above.
+final class Expectation {}
