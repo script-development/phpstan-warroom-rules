@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-19
+
+**Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.14`. Two new rules: `ForbidMixedConfigInjectionRule` reports a `#[Config]` parameter typed `mixed` or untyped, and `ForbidNegatedMultiValueExpectationRule` reports a negated Pest expectation given several values, only where a consumer analyses its tests. Three rules now fold case in their namespace prefixes. Measured at today's heads with each consumer's own config, all from `ForbidMixedConfigInjectionRule`: lokalekeuze 24 new errors, btc-dash 3; the case folding added none there.
+
 ### Added
 
 - `ForbidNegatedMultiValueExpectationRule` — new rule, identifier `forbidNegatedMultiValueExpectation.severalValues`. Reports a negated Pest `toContain()` or `toContainEqual()` given more than one value or a spread one, and a negated `toHaveProperties()` given anything but a literal list of at most one name. Each asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so `->not->toContain(a, b)` fails only when `a` and `b` are both there; a check that a secret is absent passes while it leaks. The receiver is matched by Pest's types, `->and($x)->not` and `->each->not` included; `->not->toHaveKeys()` checks one key at a time and is left out. Measured on three consuming repos' tests (Pest 4.7.5, 4.7.8 and 5.4.0): the rule reported the same 26 lines as an AST scan, and none once their fixes merged. **Versioning: a new rule — 0.x minor; it reports only where a consumer analyses its tests.**
@@ -362,7 +366,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Test coverage is smoke-level for v0.1.0; full matrix for `EnforceActionTransactionsRule` (non-DB property exclusions, nested closure transaction detection, full 18-method write list) lands in a follow-up.
 - Action namespace assumption: rules that scope to Actions match `App\Actions\*`. Lift to a parameter when a non-conforming territory onboards.
 
-[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.14.0
 [0.13.1]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.13.1
 [0.13.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.13.0
 [0.12.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.12.0
