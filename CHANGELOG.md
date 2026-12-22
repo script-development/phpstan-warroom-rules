@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
+
 ## [0.14.0] — 2026-12-19
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.14`. Two new rules: `ForbidMixedConfigInjectionRule` reports a `#[Config]` parameter typed `mixed` or untyped, and `ForbidNegatedMultiValueExpectationRule` reports a negated Pest expectation given several values, only where a consumer analyses its tests. Three rules now fold case in their namespace prefixes. Measured at today's heads with each consumer's own config, all from `ForbidMixedConfigInjectionRule`: lokalekeuze 24 new errors, btc-dash 3; the case folding added none there.
