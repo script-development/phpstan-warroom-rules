@@ -481,8 +481,6 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * A value that can hold no object carries no UNKNOWN mark.
-     *
      * @param array{Labels, array<string, true>} $value
      *
      * @return array{Labels, array<string, true>}

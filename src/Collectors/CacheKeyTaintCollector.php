@@ -109,6 +109,8 @@ use function str_starts_with;
  *     whole receiver; where one is written, only what the receiver holds from
  *     an object an unanalysed call or constructor built, so a clean field of an
  *     object analysed code built from the credential stays clean.
+ *   - `q`, `f` — `c` and `g` for a value whose type can hold no object, read
+ *     without what an unanalysed call's object carries on.
  *
  * Everything else — operators, interpolation, casts, array literals, every
  * function — is the union of its children. A closure contributes nothing.
@@ -978,10 +980,6 @@ final class CacheKeyTaintCollector implements Collector
         return $sources;
     }
 
-    /**
-     * Whether a value of this type can hold no object: a scalar, null, or an
-     * array of such, on every member of a union.
-     */
     private function holdsNoObject(Type $type): bool
     {
         if ($type instanceof UnionType) {
