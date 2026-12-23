@@ -209,6 +209,28 @@ class MarkedClient
         throw new ClientFailedException(...['failed', 0, null], ...$more);
     }
 
+    /**
+     * @param list<string>    $first
+     * @param list<Throwable> $more
+     */
+    public function listAfterAShapeThatFillsPrevious(array $first, array $more): never
+    {
+        throw new ClientFailedException(...$first, ...['failed', 0, null], ...$more);
+    }
+
+    /**
+     * @param array{0: string, 1?: int, 2?: int} $first
+     */
+    public function spreadAfterTwoOptionalKeys(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
+    }
+
+    public function stringKeysAreNotPositions(Throwable $caught): never
+    {
+        throw new ContextException(...['failed', 'context' => $caught]);
+    }
+
     public function rethrows(Throwable $caught): never
     {
         throw $caught;

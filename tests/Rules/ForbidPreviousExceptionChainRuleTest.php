@@ -40,6 +40,7 @@ final class ForbidPreviousExceptionChainRuleTest extends RuleTestCase
                 [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 159, self::TIP],
                 [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 167, self::TIP],
                 [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 175, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 226, self::TIP],
             ],
         );
     }
