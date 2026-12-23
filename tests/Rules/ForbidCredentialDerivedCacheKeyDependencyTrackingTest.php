@@ -23,7 +23,7 @@ final class ForbidCredentialDerivedCacheKeyDependencyTrackingTest extends PHPSta
     {
         $files = array_map(
             static fn(string $fixture): string => (string) realpath(self::FIXTURES . $fixture . '.php'),
-            ['ResultCacheReads', 'ResultCacheVault', 'ResultCacheVaultBase', 'ResultCacheChildVault'],
+            ['ResultCacheReads', 'ResultCacheVault', 'ResultCacheVaultBase', 'ResultCacheChildVault', 'ResultCacheTraitVault', 'ResultCacheVaultCasts'],
         );
         $container = self::getContainer();
 
@@ -41,7 +41,7 @@ final class ForbidCredentialDerivedCacheKeyDependencyTrackingTest extends PHPSta
             }
         }
 
-        foreach (['ResultCacheVault.php', 'ResultCacheVaultBase.php', 'ResultCacheChildVault.php'] as $source) {
+        foreach (['ResultCacheVault.php', 'ResultCacheVaultBase.php', 'ResultCacheChildVault.php', 'ResultCacheVaultCasts.php'] as $source) {
             self::assertContains($source, $tracked);
         }
     }
