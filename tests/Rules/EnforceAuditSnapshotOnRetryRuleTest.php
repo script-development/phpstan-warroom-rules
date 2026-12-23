@@ -167,7 +167,7 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughSeam.php'],
             [
-                [self::EXPECTED_MESSAGE, 32],
+                [self::EXPECTED_MESSAGE, 33],
             ],
         );
     }

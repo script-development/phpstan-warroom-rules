@@ -24,6 +24,7 @@ final readonly class WidenUpdateThroughSeamMissingRefresh
 {
     public function __construct(
         private ConnectionInterface $connection,
+        private string $source,
         private WidenRecordWidgetChangeAction $recordChange,
     ) {}
 
