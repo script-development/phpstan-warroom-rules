@@ -56,11 +56,12 @@ final readonly class Pwr0004CacheManagerWrites
         private CacheManager $cacheManager,
     ) {}
 
-    public function execute(): void
+    public function execute(object $a): void
     {
         $this->cacheManager->delete('a');
         $this->cacheManager->store('redis')->delete('b');
         $this->cacheManager->driver()->delete('c');
+        $a->save();
     }
 }
 
