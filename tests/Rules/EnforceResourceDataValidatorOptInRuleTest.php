@@ -168,9 +168,6 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
 
     public function testDefaultBaseClassAbsentFromTreeIsNoOp(): void
     {
-        // A tree without the default base, such as a non-Laravel one, never
-        // fires the rule. The fixture stubs are classmapped, so the default can
-        // only be made absent through the reflection provider.
         $reflectionProvider = $this->createStub(ReflectionProvider::class);
         $reflectionProvider->method('hasClass')->willReturn(false);
         $this->ruleOverride = new EnforceResourceDataValidatorOptInRule($reflectionProvider);
