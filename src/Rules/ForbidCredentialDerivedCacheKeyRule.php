@@ -371,7 +371,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         foreach ($this->values[$key] ?? [] as $givenAt => [$givenLabels, $givenParameters]) {
             if (!$this->replaced($scopeKey, $name, $givenAt, $readAt)) {
-                $labels += $this->read($givenLabels, 'v', $key, $givenAt);
+                $labels += $givenLabels === [] ? [] : array_fill_keys(array_keys($givenLabels), ['v', $key, $givenAt]);
                 $parameters += $givenParameters;
             }
         }
@@ -458,18 +458,14 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * @param Held            $held
-     * @param 'v'|'h'|'r'|'b' $kind
+     * @param Held        $held
+     * @param 'h'|'r'|'b' $kind
      *
      * @return Labels every label the slot holds, read from it
      */
-    private function read(array $held, string $kind, string $slot, int|string $givenAt = 0): array
+    private function read(array $held, string $kind, string $slot): array
     {
-        if ($held === []) {
-            return [];
-        }
-
-        return array_fill_keys(array_keys($held), $kind === 'v' ? ['v', $slot, $givenAt] : [$kind, $slot]);
+        return $held === [] ? [] : array_fill_keys(array_keys($held), [$kind, $slot]);
     }
 
     /**

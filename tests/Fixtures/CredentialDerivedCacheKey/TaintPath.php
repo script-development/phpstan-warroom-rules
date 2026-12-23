@@ -30,6 +30,15 @@ final readonly class TaintPath
         return $this->cache->get($key);
     }
 
+    public function startsAtTheReadWhereItIsNotOnTheWritesLine(Vault $vault): mixed
+    {
+        $secret = 'vault:'
+            . $vault->api_key;
+        $key = $secret . ':v1';
+
+        return $this->cache->get($key);
+    }
+
     public function namesAChainedAssignmentOnce(Vault $vault): mixed
     {
         $first = $second = $vault->api_key;
