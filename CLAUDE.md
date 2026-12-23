@@ -24,16 +24,18 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidDatabaseManagerInActionsRule` | ADR-0021 §Why ConnectionInterface | `forbidDatabaseManager.inAction` | v0.1.0 |
 | `ForbidAbortHelperRule` | War-room §Explicit over implicit | `forbidAbortHelper.abortUsed` | v0.1.0 |
 | `ForbidHttpExceptionInActionsRule` | War-room §Explicit over implicit + §FormRequest → DTO → Action | `forbidHttpExceptionInActions.httpExceptionInAction` | v0.5.0 |
+| `ForbidValidationExceptionInActionsRule` | War-room §Explicit over implicit + §FormRequest → DTO → Action | `forbidValidationExceptionInActions.validationExceptionInAction` | Unreleased |
 | `ForbidResourceWrappedInJsonResponseRule` | War-room §Explicit over implicit + ADR-0009 | `forbidResourceWrappedInJsonResponse.resourceWrapped` | v0.5.0 |
 | `ForbidInlineArrayJsonResponseInControllersRule` | ADR-0009 | `forbidInlineArrayJsonResponseInControllers.arrayPayload` | v0.8.0 |
 | `ForbidRawExceptionMessageInResponseRule` | War-room §Explicit over implicit + info-disclosure hardening | `forbidRawExceptionMessageInResponse.rawMessageInResponse` | v0.8.0 |
 | `ForbidSentinelFallbackOnNarrowingHelperRule` | War-room §Explicit over implicit + fail-closed data integrity | `forbidSentinelFallbackOnNarrowingHelper.sentinelFallback` | v0.11.0 |
-| `LogRule` | ADR-0001 §Append-only | `logRule.logModification` | v0.1.0; static `destroy()` / `forceDestroy()` v0.3.0 |
-| `LogBuilderTruncateRule` | ADR-0001 §Append-only | `logRule.logModification` (shared with `LogRule`) | v0.3.0 |
+| `LogRule` | ADR-0001 §Append-only | `logRule.logModification` | v0.1.0; static `destroy()` / `forceDestroy()` v0.3.0; the method markers Unreleased |
+| `LogBuilderTruncateRule` | ADR-0001 §Append-only | `logRule.logModification` (shared with `LogRule`) | v0.3.0; `delete()` / `update()` / `upsert()` / `forceDelete()` and the method markers Unreleased |
 | `EnforceAuditSnapshotOnRetryRule` | ADR-0001 §Snapshot-on-Retry Safety | `enforceAuditSnapshotOnRetry.firstStatementMustResetState` | v0.2.0; `App\Audit` and the one-hop logger seam Unreleased |
 | `EnforceAuditTransactionScopeRule` | ADR-0029 | `enforceAuditTransactionScope.nonTransactionalMutationInClosure` | v0.4.0 |
 | `ForbidEloquentMutationInControllersRule` | ADR-0011 + ADR-0019 | `forbidEloquentMutationInControllers.eloquentMutationInController` | v0.4.0 |
-| `EnforceResourceDataValidatorOptInRule` | ADR-0009 §EAGER_LOAD validator opt-in | `enforceResourceDataValidatorOptIn.missingValidatorCall` | v0.3.0 |
+| `EnforceResourceDataValidatorOptInRule` | ADR-0009 §EAGER_LOAD validator opt-in | `enforceResourceDataValidatorOptIn.missingValidatorCall` | v0.3.0; `EAGER_LOAD` Unreleased |
+| `ForbidRelationLoadInResourceDataRule` | ADR-0009 (amendment 2026-07-03) | `forbidRelationLoadInResourceData.loadsOwnRelation` | Unreleased |
 | `EnforceFormRequestToDtoRule` | ADR-0012 §FormRequest → DTO Flow | `enforceFormRequestToDto.missingToDtoMethod` | v0.4.0 |
 | `EnforceCurrentUserAttributeRule` | War-room §Explicit over implicit | `enforceCurrentUserAttribute.useAttributeInsteadOfRequestUser` | v0.4.0 |
 | `ForbidUntimedHttpClientRule` | War-room §Explicit HTTP timeouts (#8) | `forbidUntimedHttpClient.missingTimeout` | v0.9.0 |
@@ -67,6 +69,7 @@ Phase 2 expands the rule set: `EnforceAuditSnapshotOnRetryRule` (ADR-0001 §Snap
 - **Action namespace assumption:** Rules that scope to Actions match `App\Actions\*` — Laravel convention used by every consuming territory. If we onboard a territory with a different actions namespace, lift this into a parameter rather than fork.
 - **Namespace prefixes match on the `\` boundary,** through `Support\NamespacePrefix` — `App\Actions` contains `App\Actions\Billing` and never `App\ActionsLegacy`, compared case-folded because PHP resolves namespace names case-insensitively; a configured prefix is normalised once in the constructor. `NamespacePrefixTest` fails on a bare `str_starts_with($namespace, …)` anywhere in `src/Rules/` or `src/Collectors/` (WR-1291).
 - **Method names are compared folded** — PHP dispatches them case-insensitively, so a rule lower-cases the call's identifier (`Identifier::toLowerString()`) and compares it against a lower-case vocabulary, while the error names the identifier as written. `MethodNameVocabularyTest` fails on a camelCase entry in any constant named `*_METHOD`, `*_METHODS`, `*_METHOD_NAME`, `*_VERBS`, `*_SINKS` or `*_READERS`, so name a new method list to that convention (WR-2188, WR-1291).
+- **Function and class names are compared folded too** — PHP resolves both case-insensitively. A function name read off a call folds with `Name::toLowerString()` against a lower-case name; a class name read off the source (`$scope->resolveName()`, a parameter's type) is compared through `Support\ClassName`. `MethodNameVocabularyTest` reads `*_FUNCTIONS` and `*_HELPER` constants too and fails on a function name compared as written; `ClassNameTest` fails on a class name compared as written (PWR-0023).
 - **A new rule, collector or type extension is registered in `extension.neon`,** the only file consumers include; a class left out of its `services:` list runs nowhere while every rule test still passes, because each constructs its rule directly. `ExtensionRegistrationTest` fails until it is: it holds every instantiable class under `src/` implementing `Rule`, `Collector` or `DynamicMethodReturnTypeExtension` equal to the registered set in both directions, checks each carries its kind's tag, and requires every other `src/` class to be named in its `HELPERS` list. A new kind of extension fails it until `SERVICE_TAGS` names that interface.
 - **Doctrine source in docblock:** Every rule's class-level docblock names its doctrine source (ADR or war-room principle). When a rule is added, the docblock is the contract.
 - **Error identifiers read `cameLCase.cameLCase`,** and `RuleIdentifierConventionTest` checks that **per rule file** — every file in `src/Rules/` must contribute at least one identifier the test can read, and one that hands `identifier()` an expression it cannot resolve fails by name. It used to scan all rules into one list and assert only that the list was non-empty, which stayed true while `EnforceAuditModelProtectionsRule` (three identifiers routed through a private helper) contributed nothing at all (WR-0853). An identifier that is not a literal must be a string constant of the same class; there is no exemption list, deliberately.
@@ -87,13 +90,14 @@ Phase 2 expands the rule set: `EnforceAuditSnapshotOnRetryRule` (ADR-0001 §Snap
 
 ## CI
 
-`.github/workflows/ci.yml` runs three jobs, all rolled up into the single required check `ci-passed`:
+`.github/workflows/ci.yml` runs four jobs, all rolled up into the single required check `ci-passed`:
 
 | Job | Matrix | Runs |
 |---|---|---|
 | `check` | PHP `8.4`, `8.5` | audit + format + phpstan + coverage + coverage gate; mutation on the `8.4` leg only. Installs the locked versions from `composer.lock`. |
 | `check-lowest-laravel` | PHP `8.4`, `8.5` × `illuminate/* ^12.0` | phpstan + tests only. |
 | `check-production-tree` | PHP `8.4`, `--no-dev` install | phpstan only, on the tree a consumer actually installs. |
+| `release-steps` | none | `bin/release-steps-check.sh`: runs `release.yml`'s three shell steps, read out of the workflow, against fixture changelogs, tags and repositories, with a stub `gh`. |
 
 `ci-passed` requires every upstream lane to report `success`. It previously failed only on `failure` or `cancelled`, so a **skipped** lane passed the rollup — nothing skips today, but `ci-passed` is the only required check on `main`, so the first `if:` added upstream would have hollowed the gate out while still reporting green (WR-0852).
 

@@ -1,0 +1,3 @@
+parameters:
+    narrowingHelperNullMeansAbsent:
+        - 'App\Support\LeafReader:text'

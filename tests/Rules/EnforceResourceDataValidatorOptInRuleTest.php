@@ -4,20 +4,27 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use ScriptDevelopment\PhpstanWarroomRules\Collectors\ResourceDataValidatorCollector;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule;
+
+use function sprintf;
 
 /**
  * @extends RuleTestCase<EnforceResourceDataValidatorOptInRule>
  */
 final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
 {
-    /**
-     * Override hook: when set, `getRule()` returns this instance instead of
-     * the default. Lets a single test reconfigure the base FQCN parameter.
-     */
     private ?Rule $ruleOverride = null;
+
+    /**
+     * Override hook: when set, `getCollectors()` returns this instance instead
+     * of the default. Lets a single test reconfigure the base FQCN parameter.
+     */
+    private ?ResourceDataValidatorCollector $collectorOverride = null;
 
     public function testViolatorWithEagerLoadCountIsFlagged(): void
     {
@@ -28,7 +35,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
@@ -44,7 +51,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorBothConstantsResource declares EAGER_LOAD_COUNT, EAGER_LOAD_SUM but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorBothConstantsResource declares EAGER_LOAD_COUNT, EAGER_LOAD_SUM but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
@@ -123,7 +130,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         // Re-run the same fixture with the parameter overridden to point at
         // the alternative base FQCN — must now fire. Proves the
         // `resourceDataBaseClass` parameter is honored end-to-end.
-        $this->ruleOverride = new EnforceResourceDataValidatorOptInRule(
+        $this->collectorOverride = new ResourceDataValidatorCollector(
             $this->createReflectionProvider(),
             'App\Unrelated\ResourceData',
         );
@@ -132,7 +139,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/UnrelatedShortNameCollision.php'],
             [
                 [
-                    'App\Unrelated\UnrelatedShortNameCollision declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Unrelated\UnrelatedShortNameCollision declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     12,
                 ],
             ],
@@ -149,6 +156,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         // double-backslash quoting defect that silently no-op'd this rule for
         // every default consumer since PR #20; this gate catches it.
         $this->ruleOverride = self::getContainer()->getByType(EnforceResourceDataValidatorOptInRule::class);
+        $this->collectorOverride = self::getContainer()->getByType(ResourceDataValidatorCollector::class);
 
         $this->analyse(
             [
@@ -157,35 +165,18 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
         );
     }
 
-    public function testBaseClassAbsentFromTreeIsNoOp(): void
+    public function testDefaultBaseClassAbsentFromTreeIsNoOp(): void
     {
-        // The unknown-base-class no-op (queue #112). The rule is configured with
-        // a base FQCN that is absent from every analysed tree. The violator
-        // fixture structurally extends the (stubbed) real ResourceData base, but
-        // because the CONFIGURED base `App\Absent\NonExistentResourceDataBase`
-        // does not exist, the migrated `isSubclassOfClass()` resolution path
-        // takes the `hasClass()`-false branch and silently no-ops — reproducing
-        // the deprecated `isSubclassOf(string)` false return exactly (its body:
-        // `if (!hasClass($fqcn)) return false;`). This is the load-bearing
-        // "consumers analysing non-Laravel trees are unaffected" guarantee: a
-        // tree lacking the configured base never fires the rule.
-        //
-        // A bogus-base FQCN is used rather than omitting the stub: RuleTestCase
-        // analyses share ONE PHP process, so a stub required by an earlier test
-        // leaks `App\Http\Resources\ResourceData` into runtime reflection for
-        // every later test, making "omit the stub" order-dependent and unsound.
-        // An always-absent FQCN is deterministic.
-        $this->ruleOverride = new EnforceResourceDataValidatorOptInRule(
-            $this->createReflectionProvider(),
-            'App\Absent\NonExistentResourceDataBase',
-        );
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->collectorOverride = new ResourceDataValidatorCollector($reflectionProvider);
 
         $this->analyse(
             [
@@ -194,6 +185,40 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [],
         );
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Http\\Resources\\ResourceData' names no class.");
+
+        new ResourceDataValidatorCollector($reflectionProvider, 'App\Http\Resources\ResourceData');
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->collectorOverride = new ResourceDataValidatorCollector($reflectionProvider, self::getContainer()->getParameter('resourceDataBaseClass'));
+
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php',
+            ],
+            [],
+        );
+    }
+
+    public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Absent\\NonExistentResourceDataBase' names no class.");
+
+        new ResourceDataValidatorCollector($this->createReflectionProvider(), 'App\Absent\NonExistentResourceDataBase');
     }
 
     /**
@@ -225,8 +250,112 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         );
     }
 
+    public function testEagerLoadWithoutValidatorIsFlagged(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataLoadsRelations/EagerLoadWithoutValidator.php',
+            ],
+            [
+                [
+                    'App\Http\Resources\EagerLoadWithoutValidator declares EAGER_LOAD, EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
+                    9,
+                ],
+            ],
+        );
+    }
+
+    public function testEagerLoadWithValidatorOrEmptyIsNotFlagged(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataLoadsRelations/EagerLoadWithValidator.php',
+            ],
+            [],
+        );
+    }
+
+    public function testAnAncestorsFinalMethodThatCallsTheValidatorCoversItsSubclasses(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/AncestorLayers.php',
+            ],
+            [
+                [self::message('App\Http\Resources\Layers\BehindAnOverridableLayer', 'EAGER_LOAD'), 35],
+                [self::message('App\Http\Resources\Layers\BehindAFinalLayerThatNeverValidates', 'EAGER_LOAD'), 50],
+                [self::message('App\Http\Resources\Layers\BehindAFinalHelperLayer', 'EAGER_LOAD'), 68],
+                [self::message('App\Http\Resources\Layers\BehindAClosureOnlyLayer', 'EAGER_LOAD'), 98],
+            ],
+        );
+    }
+
+    public function testABaseWhoseFinalFromCallsAPrivateValidatorCoversItsSubclasses(): void
+    {
+        $this->collectorOverride = new ResourceDataValidatorCollector(
+            $this->createReflectionProvider(),
+            'App\Http\Resources\Sealed\SealedResourceData',
+        );
+
+        $this->analyse([__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/SealedBase.php'], []);
+    }
+
+    public function testAnAncestorAboveTheConfiguredBaseDoesNotCount(): void
+    {
+        $this->collectorOverride = new ResourceDataValidatorCollector(
+            $this->createReflectionProvider(),
+            'App\Http\Resources\Sealed\BaseBelowTheValidator',
+        );
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/SealedBase.php'],
+            [
+                [self::message('App\Http\Resources\Sealed\BelowAConfiguredBase', 'EAGER_LOAD'), 28],
+            ],
+        );
+    }
+
+    public function testTheReportNamesTheSubclasssFile(): void
+    {
+        $errors = $this->gatherAnalyserErrors([
+            __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php',
+            __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+        ]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(realpath(__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php'), $errors[0]->getFilePath());
+    }
+
+    public function testABaseOutsideTheAnalysedFilesIsNotRead(): void
+    {
+        $this->collectorOverride = new ResourceDataValidatorCollector(
+            $this->createReflectionProvider(),
+            'App\Http\Resources\Sealed\SealedResourceData',
+        );
+
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/SealedSubclassAlone.php'],
+            [
+                [self::message('App\Http\Resources\Sealed\SealedSubclassAlone', 'EAGER_LOAD_COUNT'), 7],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
-        return $this->ruleOverride ?? new EnforceResourceDataValidatorOptInRule($this->createReflectionProvider());
+        return $this->ruleOverride ?? new EnforceResourceDataValidatorOptInRule;
+    }
+
+    protected function getCollectors(): array
+    {
+        return [$this->collectorOverride ?? new ResourceDataValidatorCollector($this->createReflectionProvider())];
+    }
+
+    private static function message(string $class, string $constants): string
+    {
+        return sprintf('%s declares %s but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.', $class, $constants);
     }
 }
