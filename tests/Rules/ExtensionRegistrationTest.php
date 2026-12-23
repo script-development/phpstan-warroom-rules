@@ -15,6 +15,7 @@ use ReflectionClass;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ResourceDataBaseClass;
 use SplFileInfo;
 use Throwable;
 
@@ -53,6 +54,7 @@ final class ExtensionRegistrationTest extends TestCase
         AppendOnlyLogMessage::class,
         FacadeServices::class,
         NamespacePrefix::class,
+        ResourceDataBaseClass::class,
     ];
 
     public function testEveryServiceClassIsRegisteredAndEveryRegistrationIsAServiceClass(): void
