@@ -267,6 +267,61 @@ final readonly class Pwr0004GuardOnAnUntypedParameterBesideAConnection
     }
 }
 
+final readonly class Pwr0004GuardThatWritesBeforeItThrows
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            $a->save();
+
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardThatWritesInAClosure
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            $this->connection->afterCommit(static fn() => $a->save());
+
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardThatNamesItsCallerFirst
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            $caller = self::class;
+
+            throw new RuntimeException($caller . ' runs inside the caller\'s transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
 /**
  * Runs inside the caller's transaction.
  */

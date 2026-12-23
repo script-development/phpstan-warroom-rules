@@ -103,7 +103,7 @@ The rule counts the following methods as "writes":
 
 Calls on constructor properties typed as non-database services (`FilesystemManager`, `Filesystem`, `Cache\Repository`, `CacheManager` or `Contracts\Cache\Factory`, `LogManager`, `LoggerInterface`, `Mailer`), or a subtype of one, are excluded — `$this->files->delete($path)` does not trigger the rule. So are calls on the store a filesystem or cache manager hands out: `$this->filesystemManager->disk()->delete($path)`, `->drive()`, `$this->cacheManager->store()->delete($key)`, `->driver()`. A store kept in a local variable is still counted.
 
-An Action that runs inside its caller's transaction passes when `execute()` opens by refusing to run outside one: its first statement is an `if` testing a `transactionLevel()` call `=== 0`, on a receiver declared as a database connection (a `ConnectionInterface` property or parameter, `$model->getConnection()`), and its branch ends in a `throw`. A guard further down, one that returns, and one written `< 1` are still reported, and so is an Action that only says so in a comment or docblock: nothing then stops a caller that holds no transaction.
+An Action that runs inside its caller's transaction passes when `execute()` opens by refusing to run outside one: its first statement is an `if` testing a `transactionLevel()` call `=== 0`, on a receiver declared as a database connection (a `ConnectionInterface` property or parameter, `$model->getConnection()`), and its branch ends in a `throw` and makes no write, closures in it included. A guard further down, one that returns, and one written `< 1` are still reported, and so is an Action that only says so in a comment or docblock: nothing then stops a caller that holds no transaction.
 
 ### `LogRule` — false positives
 

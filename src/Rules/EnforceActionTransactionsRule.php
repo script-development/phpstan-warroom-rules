@@ -51,7 +51,7 @@ use function is_string;
  * An Action that runs inside its caller's transaction passes when execute() opens by refusing to run outside one:
  * its first statement is an if testing transactionLevel() === 0, as the house style writes it, on a receiver declared
  * as a database connection (a ConnectionInterface property or parameter, or a model's getConnection()), whose branch
- * ends in a throw.
+ * ends in a throw and makes no write.
  * Saying so in a comment or docblock is not enough, since nothing then stops a caller without a transaction.
  *
  * Doctrine source: ADR-0011 (Action Class Architecture).
@@ -149,8 +149,17 @@ final class EnforceActionTransactionsRule implements Rule
      */
     private function countWriteCalls(ClassMethod $method, array $propertyTypes): int
     {
+        return $this->countWritesIn($method->stmts ?? [], $propertyTypes);
+    }
+
+    /**
+     * @param array<Node>           $nodes
+     * @param array<string, string> $propertyTypes
+     */
+    private function countWritesIn(array $nodes, array $propertyTypes): int
+    {
         $count = 0;
-        $this->walkNodes($method->stmts ?? [], function(Node $node) use (&$count, $propertyTypes): void {
+        $this->walkNodes($nodes, function(Node $node) use (&$count, $propertyTypes): void {
             if (
                 $node instanceof MethodCall
                 && $node->name instanceof Identifier
@@ -275,7 +284,9 @@ final class EnforceActionTransactionsRule implements Rule
 
         $last = end($first->stmts);
 
-        return $last instanceof Expression && $last->expr instanceof Throw_;
+        return $last instanceof Expression
+            && $last->expr instanceof Throw_
+            && $this->countWritesIn($first->stmts, $propertyTypes) === 0;
     }
 
     /**
