@@ -188,6 +188,14 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
         );
     }
 
+    public function testActionInjectingOnlyTheAuditLoggerContractIsOutOfScope(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithAuditLoggerContract.php'],
+            [],
+        );
+    }
+
     public function testActionTwoHopsFromTheLoggerIsOutOfScope(): void
     {
         $this->analyse(
