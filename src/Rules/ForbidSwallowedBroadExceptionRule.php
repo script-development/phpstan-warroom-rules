@@ -13,9 +13,10 @@ use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Catch_;
+use PhpParser\Node\Stmt\Expression;
+use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
@@ -27,7 +28,6 @@ use Psr\Log\LoggerInterface;
 
 use function implode;
 use function in_array;
-use function is_array;
 use function mb_strtolower;
 use function sprintf;
 
@@ -47,12 +47,13 @@ use function sprintf;
  * A broad catch is silent when its body, nested closures included, contains:
  *
  *   - no `throw` expression,
- *   - no call typed `never` — a function, method or static method whose
- *     declared return type, native or PHPDoc, is `never`, so it always throws
- *     or exits. A nullsafe call may not run, and a generic return that only
- *     resolves to `never` (`first([])`) was never declared so; neither counts,
- *     and nor does one inside a closure, arrow function or class the catch
- *     only creates,
+ *   - no call typed `never` that always runs — a function, method or static
+ *     method whose declared return type, native or PHPDoc, is `never`, called
+ *     as a statement of the catch body itself or as what it returns. One under
+ *     an `if`, a loop, a ternary, `&&`, `||`, `??` or a `match` arm may not run,
+ *     and neither may a nullsafe call or one inside a closure the catch only
+ *     creates; a generic return that only resolves to `never` (`first([])`)
+ *     was never declared so. None of those counts,
  *   - no reporting call — a call that RESOLVES to the global `report()` /
  *     `report_if()` / `report_unless()` / `logger()` / `info()` helper (a
  *     same-namespace function of that name, or an alias of another function,
@@ -155,29 +156,18 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<Node\Stmt> $statements
      */
-    private static function callsNever(array $nodes, Scope $scope): bool
+    private static function callsNever(array $statements, Scope $scope): bool
     {
-        foreach ($nodes as $node) {
-            if (!$node instanceof Node) {
-                continue;
-            }
+        foreach ($statements as $statement) {
+            $expr = match (true) {
+                $statement instanceof Expression, $statement instanceof Return_ => $statement->expr,
+                default => null,
+            };
 
-            if (self::isNeverCall($node, $scope)) {
+            if ($expr !== null && self::isNeverCall($expr, $scope)) {
                 return true;
-            }
-
-            if ($node instanceof FunctionLike) {
-                continue;
-            }
-
-            foreach ($node->getSubNodeNames() as $name) {
-                $sub = $node->{$name};
-
-                if (self::callsNever(is_array($sub) ? $sub : [$sub], $scope)) {
-                    return true;
-                }
             }
         }
 

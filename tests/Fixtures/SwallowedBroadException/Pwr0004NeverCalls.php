@@ -132,6 +132,35 @@ final class Pwr0004NeverCalls
         }
     }
 
+    public function rejectsBehindAShortCircuit(bool $strict): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $strict && $this->reject('fetch failed');
+        }
+    }
+
+    public function rejectsInsideALoop(array $reasons): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            foreach ($reasons as $reason) {
+                $this->reject($reason);
+            }
+        }
+    }
+
+    public function returnsANeverCall(): string
+    {
+        try {
+            return $this->service->fetch();
+        } catch (Throwable) {
+            return $this->reject('fetch failed');
+        }
+    }
+
     public function note(string $reason): void {}
 
     public function reject(string $reason): never

@@ -86,6 +86,9 @@ final class ForbidSwallowedBroadExceptionRuleTest extends RuleTestCase
                 [self::message('Catch of Throwable'), 83, self::TIP],
                 [self::message('Catch of Throwable'), 94, self::TIP],
                 [self::message('Catch of Throwable'), 103, self::TIP],
+                [self::message('Catch of Throwable'), 128, self::TIP],
+                [self::message('Catch of Throwable'), 139, self::TIP],
+                [self::message('Catch of Throwable'), 148, self::TIP],
             ],
         );
     }
