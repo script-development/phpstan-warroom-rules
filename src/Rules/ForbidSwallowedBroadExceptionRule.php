@@ -20,6 +20,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use Psr\Log\LoggerInterface;
 
@@ -44,6 +45,9 @@ use function sprintf;
  * A broad catch is silent when its body, nested closures included, contains:
  *
  *   - no `throw` expression,
+ *   - no call typed `never` — a function, method or static method whose
+ *     declared return type is `never`, so it always throws or exits; a
+ *     nullsafe call may not run, so it does not count,
  *   - no reporting call — a call that RESOLVES to the global `report()` /
  *     `report_if()` / `report_unless()` / `logger()` / `info()` helper (a
  *     same-namespace function of that name, or an alias of another function,
@@ -122,6 +126,10 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
             return [];
         }
 
+        if ($finder->findFirst($node->stmts, static fn(Node $inner): bool => self::isNeverCall($inner, $scope)) !== null) {
+            return [];
+        }
+
         if ($finder->findFirst($node->stmts, fn(Node $inner): bool => $this->isReportingCall($inner, $scope)) !== null) {
             return [];
         }
@@ -139,6 +147,17 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
                 ->tip('Report it (report($e), Log::…), rethrow it wrapped in a domain exception, or catch the narrow type you expect. A deliberate fail-open (telemetry, the review bus, an error sink) takes an inline PHPStan ignore on ' . self::IDENTIFIER . ' with the reason.')
                 ->build(),
         ];
+    }
+
+    private static function isNeverCall(Node $node, Scope $scope): bool
+    {
+        if (!$node instanceof FuncCall && !$node instanceof MethodCall && !$node instanceof StaticCall) {
+            return false;
+        }
+
+        $type = $scope->getType($node);
+
+        return $type instanceof NeverType && $type->isExplicit();
     }
 
     private function isReportingCall(Node $node, Scope $scope): bool

@@ -77,6 +77,23 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * PWR-0004, #112. A write on a store a filesystem or cache manager hands
+     * out, or on the cache manager itself, is not a database write.
+     */
+    public function testIgnoresWritesOnAStoreAManagerHandsOut(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ActionTransactions/Pwr0004StoreWrites.php'],
+            [
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 32],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 73],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 100],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 113],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new EnforceActionTransactionsRule;

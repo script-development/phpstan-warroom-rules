@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types = 1);
+
+namespace App\Services\Swallowing;
+
+use RuntimeException;
+use Throwable;
+
+final class Pwr0004NeverCalls
+{
+    public Collaborator $service;
+
+    public ?Pwr0004NeverCalls $next = null;
+
+    public function rejectsThroughANeverMethod(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $this->reject('fetch failed');
+        }
+    }
+
+    public function rejectsThroughANeverStaticMethod(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            self::refuse();
+        }
+    }
+
+    public function rejectsThroughANeverFunction(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            pwr0004_refuse();
+        }
+    }
+
+    public function rejectsThroughAPhpdocNeverMethod(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $this->refuseByDocblock();
+        }
+    }
+
+    public function callsANeverMethodThatMayNotRun(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $this->next?->reject('fetch failed');
+        }
+    }
+
+    public function callsAnOrdinaryMethod(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $this->note('fetch failed');
+        }
+    }
+
+    public function note(string $reason): void {}
+
+    public function reject(string $reason): never
+    {
+        throw new RuntimeException($reason);
+    }
+
+    public static function refuse(): never
+    {
+        throw new RuntimeException('refused');
+    }
+
+    /**
+     * @return never
+     */
+    public function refuseByDocblock()
+    {
+        throw new RuntimeException('refused');
+    }
+}
+
+function pwr0004_refuse(): never
+{
+    throw new RuntimeException('refused');
+}

@@ -5,11 +5,14 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
 use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Log\LogManager;
 use Illuminate\Mail\Mailer;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
@@ -20,6 +23,7 @@ use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\ObjectType;
 use Psr\Log\LoggerInterface;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
@@ -32,7 +36,9 @@ use function is_string;
  *
  * Detects method calls like save(), create(), delete(), sync(), etc. in execute().
  * If 2+ write operations are found and no ->transaction() call is present, an error is reported.
- * Calls on non-database properties (e.g. FilesystemManager::delete()) are excluded via constructor type analysis.
+ * Calls on non-database properties (e.g. FilesystemManager::delete()) are excluded via constructor type analysis,
+ * the declared type matched by subtype, and so are calls one hop past a manager's store accessor
+ * ($this->filesystemManager->disk()->delete(), $this->cacheManager->store()->delete()).
  *
  * Doctrine source: ADR-0011 (Action Class Architecture).
  *
@@ -64,17 +70,24 @@ final class EnforceActionTransactionsRule implements Rule
 
     /**
      * Constructor parameter types that are NOT database-related.
-     * Write-like method calls (e.g. delete()) on these types are excluded from the count.
+     * Write-like method calls (e.g. delete()) on these types, or a subtype of one, are excluded from the count.
      */
     private const array NON_DATABASE_TYPES = [
         FilesystemManager::class,
         Filesystem::class,
         Repository::class,
         \Illuminate\Contracts\Cache\Repository::class,
+        CacheFactory::class,
         LogManager::class,
         LoggerInterface::class,
         Mailer::class,
         \Illuminate\Contracts\Mail\Mailer::class,
+    ];
+
+    /** A manager's accessors that return one of its stores, so a write on what they return is not a database write. */
+    private const array MANAGER_ACCESSOR_METHODS = [
+        FilesystemFactory::class => ['disk', 'drive'],
+        CacheFactory::class => ['store', 'driver'],
     ];
 
     public function getNodeType(): string
@@ -96,8 +109,8 @@ final class EnforceActionTransactionsRule implements Rule
             return [];
         }
 
-        $nonDatabaseProperties = $this->getNonDatabasePropertyNames($node);
-        $writeCount = $this->countWriteCalls($executeMethod, $nonDatabaseProperties);
+        $propertyTypes = $this->getConstructorPropertyTypes($node);
+        $writeCount = $this->countWriteCalls($executeMethod, $propertyTypes);
         $hasTransaction = $this->hasTransactionCall($executeMethod);
 
         if ($writeCount >= 2 && !$hasTransaction) {
@@ -116,17 +129,17 @@ final class EnforceActionTransactionsRule implements Rule
     }
 
     /**
-     * @param array<int, string> $nonDatabaseProperties
+     * @param array<string, string> $propertyTypes
      */
-    private function countWriteCalls(ClassMethod $method, array $nonDatabaseProperties): int
+    private function countWriteCalls(ClassMethod $method, array $propertyTypes): int
     {
         $count = 0;
-        $this->walkNodes($method->stmts ?? [], function(Node $node) use (&$count, $nonDatabaseProperties): void {
+        $this->walkNodes($method->stmts ?? [], function(Node $node) use (&$count, $propertyTypes): void {
             if (
                 $node instanceof MethodCall
                 && $node->name instanceof Identifier
                 && in_array($node->name->toLowerString(), self::WRITE_METHODS, true)
-                && !$this->isOnNonDatabaseProperty($node, $nonDatabaseProperties)
+                && !$this->isOnNonDatabaseReceiver($node->var, $propertyTypes)
             ) {
                 $count++;
             }
@@ -136,26 +149,67 @@ final class EnforceActionTransactionsRule implements Rule
     }
 
     /**
-     * @param array<int, string> $nonDatabaseProperties
+     * @param array<string, string> $propertyTypes
      */
-    private function isOnNonDatabaseProperty(MethodCall $node, array $nonDatabaseProperties): bool
+    private function isOnNonDatabaseReceiver(Expr $receiver, array $propertyTypes): bool
     {
-        if (
-            !$node->var instanceof PropertyFetch
-            || !$node->var->var instanceof Variable
-            || $node->var->var->name !== 'this'
-            || !$node->var->name instanceof Identifier
-        ) {
+        if ($receiver instanceof MethodCall && $receiver->name instanceof Identifier) {
+            $managerType = $this->propertyType($receiver->var, $propertyTypes);
+
+            if ($managerType === null) {
+                return false;
+            }
+
+            foreach (self::MANAGER_ACCESSOR_METHODS as $manager => $accessors) {
+                if (self::isSubtypeOf($managerType, $manager) && in_array($receiver->name->toLowerString(), $accessors, true)) {
+                    return true;
+                }
+            }
+
             return false;
         }
 
-        return in_array($node->var->name->toString(), $nonDatabaseProperties, true);
+        $type = $this->propertyType($receiver, $propertyTypes);
+
+        if ($type === null) {
+            return false;
+        }
+
+        foreach (self::NON_DATABASE_TYPES as $nonDatabaseType) {
+            if (self::isSubtypeOf($type, $nonDatabaseType)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
-     * @return array<int, string>
+     * @param array<string, string> $propertyTypes
      */
-    private function getNonDatabasePropertyNames(Class_ $node): array
+    private function propertyType(Expr $expr, array $propertyTypes): ?string
+    {
+        if (
+            !$expr instanceof PropertyFetch
+            || !$expr->var instanceof Variable
+            || $expr->var->name !== 'this'
+            || !$expr->name instanceof Identifier
+        ) {
+            return null;
+        }
+
+        return $propertyTypes[$expr->name->toString()] ?? null;
+    }
+
+    private static function isSubtypeOf(string $type, string $parent): bool
+    {
+        return (new ObjectType($parent))->isSuperTypeOf(new ObjectType($type))->yes();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getConstructorPropertyTypes(Class_ $node): array
     {
         $constructor = $node->getMethod('__construct');
 
@@ -163,7 +217,7 @@ final class EnforceActionTransactionsRule implements Rule
             return [];
         }
 
-        $nonDbProperties = [];
+        $propertyTypes = [];
 
         foreach ($constructor->getParams() as $param) {
             if (!$param->type instanceof Name) {
@@ -178,14 +232,10 @@ final class EnforceActionTransactionsRule implements Rule
                 continue;
             }
 
-            $typeName = $param->type->toString();
-
-            if (in_array($typeName, self::NON_DATABASE_TYPES, true)) {
-                $nonDbProperties[] = $param->var->name;
-            }
+            $propertyTypes[$param->var->name] = $param->type->toString();
         }
 
-        return $nonDbProperties;
+        return $propertyTypes;
     }
 
     private function hasTransactionCall(ClassMethod $method): bool
