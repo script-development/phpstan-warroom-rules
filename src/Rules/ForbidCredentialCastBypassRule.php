@@ -32,15 +32,18 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\Constant\ConstantArrayType;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
 
+use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
 use function array_reverse;
+use function array_unique;
 use function array_values;
 use function count;
 use function explode;
@@ -49,6 +52,7 @@ use function in_array;
 use function is_array;
 use function is_string;
 use function mb_ltrim;
+use function min;
 use function sprintf;
 use function strcasecmp;
 
@@ -780,14 +784,10 @@ final class ForbidCredentialCastBypassRule implements Rule
         $seen = [];
 
         foreach ($payloadSlots as [$name, $position]) {
-            $argument = $this->argumentAt($node, $name, $position);
-
-            if ($argument === null) {
-                continue;
-            }
-
-            foreach ($this->constantArrayKeys($scope->getType($argument->value)) as $column) {
-                $seen[$column] = true;
+            foreach ($this->slotTypes($node, $scope, $name, $position) as $type) {
+                foreach ($this->constantArrayKeys($type) as $column) {
+                    $seen[$column] = true;
+                }
             }
         }
 
@@ -795,7 +795,8 @@ final class ForbidCredentialCastBypassRule implements Rule
     }
 
     /**
-     * One argument, addressed by NAME first and by position second.
+     * The types that may reach one payload slot, addressed by NAME and by
+     * position.
      *
      * A named argument does not sit at its parameter's position:
      * `increment('votes', extra: [...])` puts the payload at index 1, so reading
@@ -804,27 +805,145 @@ final class ForbidCredentialCastBypassRule implements Rule
      * false-negative generator on every verb here — and on the increment family
      * especially, whose payload is the THIRD parameter and whose second
      * (`$amount`) has a default worth skipping.
+     *
+     * An unpacked argument is one `Arg` whose value fills as many parameters as
+     * it has elements, so the slot's type comes from inside it: a string key
+     * names a parameter, and integer keys fill positions in ELEMENT ORDER,
+     * whatever their values, because PHP renumbers them when it unpacks.
+     *
+     * @return list<Type>
      */
-    private function argumentAt(MethodCall $node, string $name, int $position): ?Node\Arg
+    private function slotTypes(MethodCall $node, Scope $scope, string $name, int $position): array
     {
-        foreach ($node->args as $argument) {
-            if (
-                $argument instanceof Node\Arg
-                && $argument->name instanceof Identifier
-                && $argument->name->toString() === $name
-            ) {
-                return $argument;
+        $types = [];
+        $named = new ConstantStringType($name);
+        // Every position the next positional argument may start at, plus the
+        // first of an open run that a spread of unknown length leaves behind.
+        // A start past the slot can no longer reach it and is dropped.
+        $starts = [0];
+        $openFrom = null;
+
+        foreach ($node->getArgs() as $argument) {
+            if ($argument->name !== null) {
+                if ($argument->name->toString() === $name) {
+                    $types[] = $scope->getType($argument->value);
+                }
+
+                continue;
+            }
+
+            $type = $scope->getType($argument->value);
+
+            if (!$argument->unpack) {
+                if (in_array($position, $starts, true)) {
+                    $types[] = $type;
+                }
+
+                $starts = self::startsUpTo(array_map(static fn(int $start): int => $start + 1, $starts), $position);
+
+                continue;
+            }
+
+            if (!$type->hasOffsetValueType($named)->no()) {
+                $types[] = $type->getOffsetValueType($named);
+            }
+
+            if (!$type->isConstantArray()->yes()) {
+                // String keys bind by name, so a spread with no integer key
+                // fills no position.
+                if ($type->getIterableKeyType()->isInteger()->no()) {
+                    continue;
+                }
+
+                $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
+
+                if ($reach !== []) {
+                    $types[] = $type->getIterableValueType();
+                    $openFrom = min($reach);
+                }
+
+                $starts = [];
+
+                continue;
+            }
+
+            $nextStarts = [];
+            $nextOpenFrom = [];
+
+            foreach ($type->getConstantArrays() as $array) {
+                foreach ($array->getAllArrays() as $shape) {
+                    [$values, $tail] = $this->positionalElements($shape);
+                    $count = count($values);
+                    $at = static fn(int $offset): array => $shape->isKeyOrderKnown() ? [$values[$offset]] : $values;
+
+                    foreach ($starts as $start) {
+                        if ($position - $start < $count) {
+                            $types = [...$types, ...$at($position - $start)];
+                        } elseif ($tail !== null) {
+                            $types[] = $tail;
+                        }
+
+                        if ($tail === null) {
+                            $nextStarts[] = $start + $count;
+                        } else {
+                            $nextOpenFrom[] = $start + $count;
+                        }
+                    }
+
+                    if ($openFrom === null) {
+                        continue;
+                    }
+
+                    for ($offset = 0; $offset < $count && $openFrom + $offset <= $position; $offset++) {
+                        $types = [...$types, ...$at($offset)];
+                    }
+
+                    if ($tail !== null && $openFrom + $count <= $position) {
+                        $types[] = $tail;
+                    }
+
+                    $nextOpenFrom[] = $openFrom + $count;
+                }
+            }
+
+            $starts = self::startsUpTo(array_unique($nextStarts), $position);
+            $openFrom = $nextOpenFrom === [] || min($nextOpenFrom) > $position ? null : min($nextOpenFrom);
+        }
+
+        return $types;
+    }
+
+    /**
+     * @param array<int> $starts
+     *
+     * @return array<int>
+     */
+    private static function startsUpTo(array $starts, int $position): array
+    {
+        return array_filter($starts, static fn(int $start): bool => $start <= $position);
+    }
+
+    /**
+     * The values of `$shape`'s integer-keyed elements in element order, and the
+     * value type of an unsealed shape's integer-keyed tail, which may hold any
+     * number of further elements.
+     *
+     * @return array{0: list<Type>, 1: ?Type}
+     */
+    private function positionalElements(ConstantArrayType $shape): array
+    {
+        $values = [];
+        $valueTypes = $shape->getValueTypes();
+
+        foreach ($shape->getKeyTypes() as $index => $keyType) {
+            if ($keyType->isInteger()->yes()) {
+                $values[] = $valueTypes[$index];
             }
         }
 
-        // PHP requires every positional argument before the first named one, so
-        // positional slots are contiguous from zero and this index is only
-        // meaningful when the argument sitting there is itself positional.
-        // Checking the slot rather than refusing whenever ANY argument is named
-        // keeps `upsert($values, uniqueBy: […])` covered.
-        $argument = $node->args[$position] ?? null;
+        $unsealed = $shape->isUnsealed()->yes() ? $shape->getUnsealedTypes() : null;
 
-        return $argument instanceof Node\Arg && $argument->name === null ? $argument : null;
+        return [$values, $unsealed === null || $unsealed[0]->isInteger()->no() ? null : $unsealed[1]];
     }
 
     /**
