@@ -297,6 +297,17 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         );
     }
 
+    public function testTheReportNamesTheSubclasssFile(): void
+    {
+        $errors = $this->gatherAnalyserErrors([
+            __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php',
+            __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+        ]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(realpath(__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php'), $errors[0]->getFilePath());
+    }
+
     public function testABaseOutsideTheAnalysedFilesIsNotRead(): void
     {
         $this->collectorOverride = new ResourceDataValidatorCollector(
