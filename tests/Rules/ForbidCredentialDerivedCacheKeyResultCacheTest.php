@@ -82,8 +82,9 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
     public static function castDeclarations(): array
     {
         return [
-            'casts() on the model' => ['ResultCacheVault.php', 19],
-            'casts() on the parent' => ['ResultCacheVaultBase.php', 20],
+            'casts() on the model' => ['ResultCacheVault.php', 20],
+            'casts() on the parent' => ['ResultCacheVaultBase.php', 21],
+            'casts() in a trait' => ['ResultCacheVaultCasts.php', 22],
         ];
     }
 
@@ -111,15 +112,15 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
         $writer = $this->dir . '/src/ResultCacheBoxLabel.php';
         $source = (string) file_get_contents($writer);
 
-        self::assertSame(['19 ' . self::IDENTIFIER], $this->analyse());
+        self::assertSame(['20 ' . self::IDENTIFIER], $this->analyse());
 
         file_put_contents($writer, str_replace(self::BOX_WRITE, '', $source));
 
-        self::assertSame(['29 ' . self::IDENTIFIER, '19 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
+        self::assertSame(['29 ' . self::IDENTIFIER, '20 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
 
         file_put_contents($writer, $source);
 
-        self::assertSame(['19 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
+        self::assertSame(['20 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
     }
 
     private function addEncryptedCast(string $declaringFile): void
