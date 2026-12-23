@@ -525,6 +525,8 @@ Matching is namespace-BOUNDARY aware — `App` and `App\` behave identically, an
 
 `?? null` is never flagged — it hands the failure signal to the caller, which is the point. A non-literal fallback (`?? $default`, `?? $this->fetch($leaf)`) is a deliberate miss, as is a helper result laundered through a variable before the coalesce.
 
+An array-key reader (`intValue(array $source, string $key): ?int`) is a deliberate miss too: the same signature reads an external decode and the app's own row, and the rule cannot tell which, so counting an `array` parameter would report lookups.
+
 A sentinel is a **fixed, plausible value written at the call site**: a scalar literal, `true` / `false`, a class constant, an empty array — and a **bare global constant** (`?? SOME_APP_DEFAULT`), which is the same decision with a name on it. There is no allowlist of constant names; a fallback that is genuinely the caller's own default belongs in a variable (`?? $default`), which is a deliberate miss.
 
 A `false` fallback that a function whose declared return can be `false` but never `true` (`false|int|null`) returns as the whole `return` expression is that function's typed refusal, which its caller tests for, and stays silent. A `?? false` assigned to a variable or nested inside the returned expression is not the refusal and fires, as it does in a closure, or where the declared return admits `true` (`bool`).
