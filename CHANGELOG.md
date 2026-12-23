@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidValidationExceptionInActionsRule` — new rule, identifier `forbidValidationExceptionInActions.validationExceptionInAction`. Reports `Illuminate\Validation\ValidationException`, or a subclass of it, created or thrown in an `App\Actions\*` class: `new ValidationException(...)` and `ValidationException::withMessages(...)` wherever they stand, each once, and a `throw` of any other expression of that type, such as a rethrow from a `catch`. The class is matched by type, so an aliased import counts. That exception belongs to the FormRequest; an Action refuses with a named domain exception that holds its reason and renders its own response. Known limit: a throw inside a guard or helper the Action calls, or inside the framework's `validate()`, is not reported. `ForbidHttpExceptionInActionsRule`'s docblock and README row no longer say Actions may throw it. Measured 2026-12-23 at each consumer's `development` with the config its CI runs: emmie 19 errors in 19 Actions, lokalekeuze 5 in 5, kendo 4 in 3. A consumer puts its existing errors in its baseline, and each leaves it when somebody works on that file. **Versioning: a new rule — 0.x minor; fires on more code (consumer-impacting) in emmie, kendo and lokalekeuze.**
+
 ### Changed
 
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
