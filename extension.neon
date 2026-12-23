@@ -243,6 +243,9 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidNegatedMultiValueExpectationRule
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidArrayFillableModelRule
+        tags: [phpstan.rules.rule]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidPreviousExceptionChainRule
         tags: [phpstan.rules.rule]
     -
