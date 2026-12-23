@@ -156,7 +156,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     /** Each half a local keeps apart => the prefix of its slot; no PHP variable name can start with one. */
     private const array LOCAL_SLOTS = ['v' => '', 'k' => '@keys:', 'e' => '@values:', 'i' => '@index:'];
 
-    /** Places a path prints between its ends; the longest one met on a consumer app had 16, through the shared heap slot in its middle. */
+    /** Places a path prints whole between its ends: the longest met on a consumer app had 16, with its cause in the middle. */
     private const int PATH_CAP = 20;
 
     /** @var array<string, array<string, true>> scope => parameter names, for every analysed method */
@@ -590,9 +590,8 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * The places a label passed from its read to the key at `$sink`, each
-     * slot's first writer read back to the read; null when it names no place
-     * between the two ends, which the message already gives.
+     * The places a label passed from its read to the key at `$sink`; null when
+     * none lies between the two, which the message already gives.
      *
      * @param Pointer $pointer
      */

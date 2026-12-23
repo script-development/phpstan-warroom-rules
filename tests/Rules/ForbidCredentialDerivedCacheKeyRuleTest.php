@@ -290,10 +290,6 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         self::assertSame($rows, $named);
     }
 
-    /**
-     * The path names each place between the read and the key, and the middle
-     * of a path past the cap is elided.
-     */
     public function testAReportNamesThePlacesBetweenTheReadAndTheKey(): void
     {
         $file = 'TaintPath.php';
