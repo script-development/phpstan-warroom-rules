@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidRelationLoadInResourceDataRule` — new rule, identifier `forbidRelationLoadInResourceData.loadsOwnRelation`. Reports a call to one of Eloquent's loading methods (`load()`, `loadMissing()`, `loadCount()`, `loadSum()` and the rest of the `load*()` family) on a model or an Eloquent collection inside a class that extends the configured `resourceDataBaseClass`: on the resource's model, on a relation read from it, or on a collection built in the class. The base itself is not read. ADR-0009's amendment of 2026-07-03 has the caller load the relations and the resource only read them; a resource that loads for itself runs its queries once per row in a list. `loadMissing()` counts. A `load()` on any other class, and reading a loaded relation, never fire. Measured 2026-12-23 at each consumer's `development` with the config its CI runs: emmie 48 errors in 45 classes (47 of them `loadMissing()`), kendo 5 in 4, lokalekeuze 0. A consumer puts its existing errors in its baseline. **Versioning: a new rule — 0.x minor; fires on more code (consumer-impacting) in emmie and kendo.**
+
 ### Changed
 
+- `EnforceResourceDataValidatorOptInRule` also demands `validateRelationsLoaded()` from a class that declares a non-empty `EAGER_LOAD`, not only `EAGER_LOAD_COUNT` / `EAGER_LOAD_SUM`: without the call, a relation the caller did not load is lazy-loaded once per row. Its message now names both outcomes, so a baseline entry holding the old message stops matching; none of emmie, kendo and lokalekeuze holds one. A base whose own final `from()` calls a private validator, as lokalekeuze's does, gets the report on its first subclass with a non-empty `EAGER_LOAD` and silences it in its own `phpstan.neon`. Measured as above: emmie 13 errors in 13 classes, kendo 0, lokalekeuze 0. A consumer puts its existing errors in its baseline. **Versioning: 0.x minor; fires on more code (consumer-impacting) in emmie.**
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
 ## [0.14.0] — 2026-12-19
