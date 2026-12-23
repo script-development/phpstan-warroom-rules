@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
+use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -32,6 +33,8 @@ use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
+use function mb_strtolower;
+use function preg_match;
 use function sprintf;
 use function var_export;
 
@@ -123,12 +126,21 @@ use function var_export;
  * naming the `forbidSentinelFallbackOnNarrowingHelper.sentinelFallback`
  * identifier.
  *
+ * A helper listed in `narrowingHelperNullMeansAbsent` (`FQCN::method`, by its
+ * declaring class) returns null only for an absent value and throws on
+ * unreadable input, so its fallbacks are not reported.
+ *
  * @implements Rule<Expr>
  */
 final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
 {
+    private const string HELPER_SIGNATURE_PATTERN = '/\A\\\?(?<class>[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*)::(?<method>[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)\z/';
+
     /** @var list<string> */
     private array $narrowingHelperNamespacePrefixes;
+
+    /** @var array<string, true> lower-cased `FQCN::method` */
+    private array $narrowingHelperNullMeansAbsent = [];
 
     /**
      * @param list<string> $narrowingHelperNamespacePrefixes namespace prefixes
@@ -136,12 +148,26 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
      *                                                       functions are
      *                                                       first-party enough to
      *                                                       reason about
+     * @param list<string> $narrowingHelperNullMeansAbsent   `FQCN::method`
+     *                                                       helpers whose null
+     *                                                       means absent; a
+     *                                                       malformed entry
+     *                                                       throws
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
         array $narrowingHelperNamespacePrefixes = ['App\\'],
+        array $narrowingHelperNullMeansAbsent = [],
     ) {
         $this->narrowingHelperNamespacePrefixes = NamespacePrefix::normalise($narrowingHelperNamespacePrefixes);
+
+        foreach ($narrowingHelperNullMeansAbsent as $signature) {
+            if (preg_match(self::HELPER_SIGNATURE_PATTERN, $signature, $matches) !== 1) {
+                throw new InvalidArgumentException(sprintf("narrowingHelperNullMeansAbsent entry '%s' is not a `FQCN::method` signature (e.g. 'App\\Support\\RawColumn::optionalText'). A malformed entry exempts no helper, so it is refused rather than skipped.", $signature));
+            }
+
+            $this->narrowingHelperNullMeansAbsent[mb_strtolower($matches['class'] . '::' . $matches['method'])] = true;
+        }
     }
 
     public function getNodeType(): string
@@ -173,7 +199,7 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
 
         $helper = $this->resolveNarrowingHelper($call, $scope);
 
-        if ($helper === null) {
+        if ($helper === null || isset($this->narrowingHelperNullMeansAbsent[mb_strtolower($helper)])) {
             return [];
         }
 

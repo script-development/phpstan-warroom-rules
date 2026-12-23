@@ -4,8 +4,10 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use InvalidArgumentException;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSentinelFallbackOnNarrowingHelperRule;
 
 use function sprintf;
@@ -257,6 +259,48 @@ final class ForbidSentinelFallbackOnNarrowingHelperRuleTest extends RuleTestCase
         $this->analyse(
             [self::STUBS, __DIR__ . '/../Fixtures/SentinelFallbackOnNarrowingHelper/ForeignNamespaceHelper.php'],
             [[sprintf(self::MESSAGE, 'Application\Support\ImposterReader::text', '??', "''"), 19]],
+        );
+    }
+
+    public function testIgnoresAHelperListedAsNullMeansAbsent(): void
+    {
+        // Leading backslash and case are PHP's own spelling freedom for a name.
+        $this->ruleOverride = new ForbidSentinelFallbackOnNarrowingHelperRule(
+            $this->createReflectionProvider(),
+            ['App'],
+            ['App\Support\LeafReader::staticText', '\app\support\leafreader::TEXT'],
+        );
+
+        $this->analyse(
+            [self::STUBS, __DIR__ . '/../Fixtures/SentinelFallbackOnNarrowingHelper/NullMeansAbsentHelper.php'],
+            [[sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', '0'), 27]],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedHelperSignatures(): iterable
+    {
+        yield 'single colon' => ['App\Support\LeafReader:text'];
+        yield 'no method' => ['App\Support\LeafReader'];
+        yield 'function name' => ['App\Support\text'];
+        yield 'trailing space' => ['App\Support\LeafReader::text '];
+        yield 'two separators' => ['App\Support\LeafReader::text::extra'];
+    }
+
+    #[DataProvider('malformedHelperSignatures')]
+    public function testAMalformedNullMeansAbsentEntryStopsAnalysis(string $signature): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            "narrowingHelperNullMeansAbsent entry '" . $signature . "' is not a `FQCN::method` signature",
+        );
+
+        new ForbidSentinelFallbackOnNarrowingHelperRule(
+            $this->createReflectionProvider(),
+            ['App'],
+            ['App\Support\LeafReader::staticText', $signature],
         );
     }
 

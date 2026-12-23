@@ -117,6 +117,13 @@ parameters:
     narrowingHelperNamespacePrefixes:
         - 'App'
 
+    # `ForbidSentinelFallbackOnNarrowingHelperRule`: `FQCN::method` helpers,
+    # named by their declaring class, whose null only ever means the value is
+    # absent (they throw on unreadable input), so a fallback on them is not
+    # reported. A malformed entry stops analysis. Each FQCN uses single
+    # backslashes — see the NEON-quoting note above.
+    narrowingHelperNullMeansAbsent: []
+
 parametersSchema:
     resourceDataBaseClass: string()
     formRequestBaseClass: string()
@@ -129,6 +136,7 @@ parametersSchema:
     credentialCastTableModels: arrayOf(string())
     dateParsingNamespaces: listOf(string())
     narrowingHelperNamespacePrefixes: listOf(string())
+    narrowingHelperNullMeansAbsent: listOf(string())
 
 services:
     -
@@ -229,6 +237,7 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSentinelFallbackOnNarrowingHelperRule
         arguments:
             narrowingHelperNamespacePrefixes: %narrowingHelperNamespacePrefixes%
+            narrowingHelperNullMeansAbsent: %narrowingHelperNullMeansAbsent%
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSwallowedBroadExceptionRule

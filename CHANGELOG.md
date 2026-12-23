@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `narrowingHelperNullMeansAbsent` (default `[]`): `FQCN::method` helpers whose `null` only ever means the value is absent, named by their declaring class. `ForbidSentinelFallbackOnNarrowingHelperRule` does not report a fallback on them. An entry that is not a `FQCN::method` signature stops analysis. Measured on 2026-12-23 at each consumer's `development` head, with its own config and its inline ignores for the rule removed: listing `RawColumn::optionalText` retires 7 errors in lokalekeuze; emmie has no such helper. **Versioning:** 0.x minor.
+
 ### Changed
 
 - `ForbidSentinelFallbackOnNarrowingHelperRule` no longer reports a `false` fallback in a function whose declared return can be `false` but never `true` (`false|int|null`): there `false` is the function's typed refusal, which its caller tests for. A `?? false` in such a function that is not its returned value is let through too, since the rule cannot tell the two apart. Measured on 2026-12-23 at each consumer's `development` head, with its own config and its inline ignores for the rule removed: lokalekeuze 1 fewer error, emmie 0. With its ignores in place, lokalekeuze's one inline ignore at that site becomes unmatched (`ignore.unmatchedIdentifier`), so its pin-bump PR drops it. **Versioning:** patch.
