@@ -97,3 +97,87 @@ final readonly class Keys
         return $this->cache->get($this->hydrator->string($vault->api_key)->value);
     }
 }
+
+final class Sealed
+{
+    public string $digest = '';
+}
+
+interface Sealer
+{
+    public function seal(string $secret): Sealed;
+}
+
+final readonly class Envelope
+{
+    public function __construct(
+        public Sealed $sealed,
+        public string $name,
+    ) {}
+}
+
+final readonly class SealedKeys
+{
+    public function __construct(
+        private Repository $cache,
+        private Sealer $sealer,
+    ) {}
+
+    public function blank(Sealed $sealed): void
+    {
+        $sealed->digest = 'none';
+    }
+
+    public function leaksAFieldOfAnUnanalysedCallsObjectHeldInALocal(Vault $vault): mixed
+    {
+        $sealed = $this->sealer->seal($vault->api_key);
+
+        return $this->cache->get($sealed->digest);
+    }
+
+    public function leaksAFieldOfAnUnanalysedCallsObjectHandedAsAParameter(Vault $vault): mixed
+    {
+        return $this->digestOf($this->sealer->seal($vault->api_key));
+    }
+
+    public function keepsACleanFieldOfAnObjectAnalysedCodeBuiltFromAnUnanalysedCallsObject(Vault $vault): mixed
+    {
+        $envelope = new Envelope($this->sealer->seal($vault->api_key), 'sealed');
+
+        return $this->cache->get($envelope->name);
+    }
+
+    public function leaksAFieldOfAnUnanalysedCallsObjectSealedFromAParameter(Vault $vault): mixed
+    {
+        return $this->sealedDigest($vault->api_key);
+    }
+
+    public function keepsACleanFieldOfAnObjectAMethodBuiltFromAnUnanalysedCallsObject(Vault $vault): mixed
+    {
+        return $this->cache->get($this->envelope($this->sealer->seal($vault->api_key))->name);
+    }
+
+    public function leaksAFieldOfAnObjectAnUnanalysedConstructorBuilt(Vault $vault, Token $blank): mixed
+    {
+        $blank->value = 'none';
+
+        return $this->cache->get(new Token($vault->api_key)->value);
+    }
+
+    private function digestOf(Sealed $sealed): mixed
+    {
+        return $this->cache->get($sealed->digest);
+    }
+
+    private function sealedDigest(string $secret): mixed
+    {
+        $sealed = $this->sealer->seal($secret);
+
+        return $this->cache->get($sealed->digest);
+    }
+
+    private function envelope(Sealed $sealed): Envelope
+    {
+        return new Envelope($sealed, 'sealed');
+    }
+}

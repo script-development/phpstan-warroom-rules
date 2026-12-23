@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
+use const ARRAY_FILTER_USE_KEY;
+
 use PhpParser\Node;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
@@ -13,7 +15,9 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector;
 
+use function array_any;
 use function array_fill_keys;
+use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_reverse;
@@ -97,9 +101,6 @@ use function str_starts_with;
  *     matches) [`missesAMatchWrittenByReferenceInsideACall`];
  *   - a write to a property named at runtime (`$box->{$name} = …`)
  *     [`missesACredentialWrittenToADynamicProperty`];
- *   - a declared property that analysed code writes, read off an object an
- *     unanalysed call built from the credential: the read is the property's
- *     slot alone [`missesAFieldAnUnanalysedCallFilledThatAnalysedCodeAlsoWrites`];
  *   - array access on a cache handle (`$cache[$key]`)
  *     [`missesArrayAccessOnACacheHandle`], or a cache handle or method PHPStan
  *     cannot resolve — `app('cache')` without larastan, a `mixed` value, a
@@ -126,7 +127,7 @@ use function str_starts_with;
  * parameter from its position on; and a value returned by a call that was
  * HANDED the credential — a provider response fetched with the API key —
  * carries the credential, so a key built from that response, or from a field
- * of it that no analysed code writes, reports.
+ * of it, reports.
  *
  * A sink inside a helper that receives the credential as a parameter reports
  * once, at the helper's line, whichever caller handed it the credential.
@@ -157,6 +158,12 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
     /** Marks a label whose attribute sits on a model with unreadable casts; no class name starts with it. */
     private const string UNVERIFIABLE = '?';
+
+    /** Marks a label as held by an object of unknown construction. */
+    private const string UNKNOWN = 'u:';
+
+    /** Marks a parameter whose labels a call site reads cleared of UNKNOWN; UNKNOWN on a parameter marks them. */
+    private const string CLEARED = 'n:';
 
     /** Marks a value a later statement cannot replace; an array key no offset can take. */
     private const string UNKILLABLE = 'ref';
@@ -346,7 +353,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         foreach ($term as $atom) {
             [$kind, $name] = $atom;
-            [$atomLabels, $atomParameters] = isset($atom[2]) && is_array($atom[2]) ? $this->guarded($name, $atom[2], $scopeKey) : match ($kind) {
+            [$atomLabels, $atomParameters] = isset($atom[2]) && is_array($atom[2]) ? ($kind === 'n' ? $this->built($name, $atom[2], $scopeKey) : $this->guarded($name, $atom[2], $scopeKey)) : match ($kind) {
                 's' => [$this->source($name), []],
                 'h' => [$this->read($this->heap[$name] ?? [], 'h', $name), []],
                 'c' => $this->callValue($name, $scopeKey),
@@ -436,11 +443,116 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     {
         foreach (explode(',', $slots) as $slot) {
             if (isset($this->written[$slot])) {
-                return [[], []];
+                $held = $this->concrete($this->evaluate($term, $scopeKey), $scopeKey);
+                $kept = [];
+
+                foreach ($held as $label => $pointer) {
+                    if (str_starts_with($label, self::UNKNOWN)) {
+                        $kept[$label] = $pointer;
+                        $kept[mb_substr($label, 2)] = $held[mb_substr($label, 2)] ?? $pointer;
+                    }
+                }
+
+                return [$kept, []];
             }
         }
 
         return $this->evaluate($term, $scopeKey);
+    }
+
+    /**
+     * A `new`'s arguments: marked as held by an object of unknown construction
+     * when the constructor is not analysed code, and cleared of that mark when
+     * it is, since that object's fields are its constructor's slots.
+     *
+     * @param Term $term
+     *
+     * @return array{Labels, array<string, true>}
+     */
+    private function built(string $callId, array $term, string $scopeKey): array
+    {
+        [$labels, $parameters] = $this->evaluate($term, $scopeKey);
+
+        $mark = $this->unanalysed($this->calls[$scopeKey][$callId][1] ?? []) ? self::UNKNOWN : self::CLEARED;
+
+        return [$this->marked($mark, $labels), $this->markedParameters($mark, $parameters)];
+    }
+
+    /**
+     * @param array<string, array<string, Term>> $callees
+     */
+    private function unanalysed(array $callees): bool
+    {
+        return $callees === [] || array_any(array_keys($callees), fn(string $callee): bool => !array_key_exists($callee, $this->parameters));
+    }
+
+    /**
+     * @param Labels $labels
+     *
+     * @return Labels the labels, each also as held by an object of unknown construction
+     */
+    private function unknown(array $labels): array
+    {
+        foreach ($labels as $label => $pointer) {
+            if (!str_starts_with($label, self::UNKNOWN)) {
+                $labels[self::UNKNOWN . $label] ??= $pointer;
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @param Labels $labels
+     *
+     * @return Labels
+     */
+    private function cleared(array $labels): array
+    {
+        return array_filter($labels, static fn(string $label): bool => !str_starts_with($label, self::UNKNOWN), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * @param Labels $labels
+     *
+     * @return Labels
+     */
+    private function marked(string $mark, array $labels): array
+    {
+        return match ($mark) {
+            self::UNKNOWN => $this->unknown($labels),
+            self::CLEARED => $this->cleared($labels),
+            default => $labels,
+        };
+    }
+
+    /**
+     * A parameter a value depends on, with the mark its labels take once a
+     * call site resolves it: the last mark applied wins.
+     *
+     * @param array<string, true> $parameters
+     *
+     * @return array<string, true>
+     */
+    private function markedParameters(string $mark, array $parameters): array
+    {
+        $marked = [];
+
+        foreach (array_keys($parameters) as $parameter) {
+            $marked[$mark . $this->bare($parameter)] = true;
+        }
+
+        return $marked;
+    }
+
+    private function mark(string $parameter): string
+    {
+        return $parameter === $this->bare($parameter) ? '' : mb_substr($parameter, 0, 2);
+    }
+
+    private function bare(string $parameter): string
+    {
+        return str_starts_with($parameter, self::UNKNOWN) || str_starts_with($parameter, self::CLEARED) ? mb_substr($parameter, 2) : $parameter;
     }
 
     /**
@@ -451,12 +563,9 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         [$fallback, $callees] = $this->calls[$scopeKey][$callId] ?? [[], []];
         $labels = [];
         $parameters = [];
-        $unanalysed = $callees === [];
 
         foreach ($callees as $callee => $arguments) {
             if (!array_key_exists($callee, $this->parameters)) {
-                $unanalysed = true;
-
                 continue;
             }
 
@@ -464,17 +573,19 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             $labels += $this->read($returned, 'r', $callee);
 
             foreach (array_keys($dependsOn) as $parameter) {
-                [$argumentLabels, $argumentParameters] = $this->evaluate($arguments[$parameter] ?? [], $scopeKey);
-                $labels += $argumentLabels;
-                $parameters += $argumentParameters;
+                [$argumentLabels, $argumentParameters] = $this->evaluate($arguments[$this->bare($parameter)] ?? [], $scopeKey);
+
+                $mark = $this->mark($parameter);
+                $labels += $this->marked($mark, $argumentLabels);
+                $parameters += $mark === '' ? $argumentParameters : $this->markedParameters($mark, $argumentParameters);
             }
         }
 
         // A dispatch path with no collected body is read from its arguments, whatever the analysed paths return.
-        if ($unanalysed) {
+        if ($this->unanalysed($callees)) {
             [$fallbackLabels, $fallbackParameters] = $this->evaluate($fallback, $scopeKey);
-            $labels += $fallbackLabels;
-            $parameters += $fallbackParameters;
+            $labels += $this->unknown($fallbackLabels);
+            $parameters += $this->markedParameters(self::UNKNOWN, $fallbackParameters);
         }
 
         return [$labels, $parameters];
@@ -490,8 +601,9 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         $labels = $value[0];
 
         foreach (array_keys($value[1]) as $parameter) {
-            $slot = $scopeKey . '|' . $parameter;
-            $labels += $this->read($this->bound[$slot] ?? [], 'b', $slot);
+            $slot = $scopeKey . '|' . $this->bare($parameter);
+            $bound = $this->read($this->bound[$slot] ?? [], 'b', $slot);
+            $labels += $this->marked($this->mark($parameter), $bound);
         }
 
         return $labels;
@@ -579,6 +691,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             $labels += $this->concrete($this->evaluate($term, $scopeKey), $scopeKey);
         }
 
+        $labels = $this->cleared($labels);
         $unverifiable = [];
 
         foreach (array_keys($labels) as $label) {

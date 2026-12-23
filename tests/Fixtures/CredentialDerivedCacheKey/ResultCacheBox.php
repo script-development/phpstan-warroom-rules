@@ -10,22 +10,20 @@ use Illuminate\Contracts\Cache\Repository;
 final class ResultCacheBox
 {
     public string $label = '';
-}
 
-interface ResultCacheBoxMaker
-{
-    public function make(string $data): ResultCacheBox;
+    public function __construct(
+        public string $secret,
+    ) {}
 }
 
 final readonly class ResultCacheBoxReads
 {
     public function __construct(
         private Repository $cache,
-        private ResultCacheBoxMaker $maker,
     ) {}
 
     public function read(ResultCacheVault $vault): mixed
     {
-        return $this->cache->get($this->maker->make($vault->api_key)->label);
+        return $this->cache->get(new ResultCacheBox($vault->api_key)->label);
     }
 }

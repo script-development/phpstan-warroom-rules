@@ -257,13 +257,14 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('get', 'Imprecision.php', 414), 414],
             [self::message('putMany', 'Imprecision.php', 444), 446],
             [self::message('putMany', 'Imprecision.php', 451), 453],
+            [self::message('get', 'Imprecision.php', 492), 492],
         ];
 
         $source = file_get_contents(self::FIXTURES . 'Imprecision.php');
 
         self::assertNotFalse($source);
         self::assertSame(count($expected), preg_match_all('/function (leaks|overReports)/', $source));
-        self::assertSame(11, preg_match_all('/function misses/', $source));
+        self::assertSame(10, preg_match_all('/function misses/', $source));
 
         $this->analyse([self::MODELS, self::FIXTURES . 'Imprecision.php'], $expected);
     }
@@ -279,8 +280,8 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
 
         self::assertNotFalse($docblock);
         self::assertNotFalse($fixture);
-        self::assertSame(11, preg_match_all('/\[`(misses\w+)`\]/', $docblock, $named));
-        self::assertSame(11, preg_match_all('/function (misses\w+)/', $fixture, $rows));
+        self::assertSame(10, preg_match_all('/\[`(misses\w+)`\]/', $docblock, $named));
+        self::assertSame(10, preg_match_all('/function (misses\w+)/', $fixture, $rows));
 
         $named = $named[1];
         $rows = $rows[1];
@@ -314,6 +315,10 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('get', $file, 38, self::path($file, 38, 17, 78)), 78],
             [self::message('get', $file, 38, self::path($file, 38, 17, 85)), 85],
             [self::message('get', $file, 97), 97],
+            [self::message('get', $file, 133), 135],
+            [self::message('get', $file, 164), 164],
+            [self::message('get', $file, 140), 169],
+            [self::message('get', $file, 152), 176],
         ]);
     }
 

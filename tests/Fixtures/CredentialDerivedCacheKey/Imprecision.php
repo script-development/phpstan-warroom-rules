@@ -485,7 +485,7 @@ final readonly class WrittenFields
         private Repository $cache,
     ) {}
 
-    public function missesAFieldAnUnanalysedCallFilledThatAnalysedCodeAlsoWrites(Vault $vault, Sealer $sealer, Sealed $blank): mixed
+    public function leaksAFieldAnUnanalysedCallFilledThatAnalysedCodeAlsoWrites(Vault $vault, Sealer $sealer, Sealed $blank): mixed
     {
         $blank->digest = 'none';
 

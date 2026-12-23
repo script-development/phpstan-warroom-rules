@@ -116,7 +116,7 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
 
         file_put_contents($writer, str_replace(self::BOX_WRITE, '', $source));
 
-        self::assertSame(['29 ' . self::IDENTIFIER, '20 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
+        self::assertSame(['27 ' . self::IDENTIFIER, '20 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
 
         file_put_contents($writer, $source);
 
