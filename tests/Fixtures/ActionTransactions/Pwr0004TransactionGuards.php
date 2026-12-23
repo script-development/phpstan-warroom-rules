@@ -228,6 +228,19 @@ final readonly class Pwr0004GuardOnAnUnrelatedReceiver
     }
 }
 
+final readonly class Pwr0004GuardOnAnUndeclaredMethod
+{
+    public function execute(Pwr0004Record $record, object $b): void
+    {
+        if ($record->connection()->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $record->save();
+        $b->save();
+    }
+}
+
 final readonly class Pwr0004GuardOnAnUntypedParameter
 {
     public function execute($connection, object $b): void

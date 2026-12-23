@@ -16,7 +16,6 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Catch_;
-use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
@@ -172,7 +171,7 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
                 return true;
             }
 
-            if ($node instanceof FunctionLike || $node instanceof ClassLike) {
+            if ($node instanceof FunctionLike) {
                 continue;
             }
 
