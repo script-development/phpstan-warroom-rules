@@ -66,6 +66,7 @@ includes:
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
 | `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | A model declares no `$fillable` / `$guarded` and no `#[Fillable]` / `#[Guarded]` / `#[Unguarded]`; every field is set by name. |
+| `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | A console command with a signature declares its options and arguments in the signature, or registers its `getOptions()` / `getArguments()` itself. |
 
 ### Rule details
 
@@ -100,6 +101,7 @@ includes:
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
 | `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | Classes extending `Illuminate\Database\Eloquent\Model`, `Pivot` and `MorphPivot` included, and the traits they use | A `$fillable` or `$guarded` property, or a `#[Fillable]`, `#[Guarded]` or `#[Unguarded]` attribute (matched by resolved class name, so an alias counts), declared by the model or a trait it uses, whatever its value. |
+| `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | Concrete subclasses of `Illuminate\Console\Command` with a signature (a `$signature` default or a `#[Signature]` attribute on the class) that inherit or declare a `getOptions()` or `getArguments()` of their own, a trait's or an app parent's | Error when no constructor that runs reaches `specifyParameters()`: `Command::__construct()` calls it only without a signature, so those options and arguments are never registered and reading one throws at run time. See below. |
 
 ### `EnforceActionTransactionsRule` — write-method list
 
@@ -601,6 +603,14 @@ A declaration is reported once, on the class that makes it, at the class line: t
 Every declaration is reported whatever its value, `$guarded = ['*']` included, though on a model it repeats Laravel's totally-guarded default. On a pivot it does not: `Pivot` declares `$guarded = []`, so a pivot that redeclares `$guarded = ['*']` closes mass assignment. Silence that one in your own `phpstan.neon` on `forbidArrayFillableModel.massAssignmentDeclared` rather than removing the line.
 
 Laravel 12 has none of the three attributes, so there the rule reports the properties only. Existing models go in the consumer's baseline, which may only get shorter.
+
+### `ForbidDeadCommandParametersRule` — what it follows, and when it declines
+
+The rule follows the constructor that runs: the class's own, a trait's or a parent's, through `$this->`, `static::`, `self::` and `parent::` calls, and the `configure()` and `configureDefaults()` hooks the framework's constructors call. A `self::` call runs the method the calling class sees, even where the command overrides it. Calls inside a closure, a nested function or an anonymous class are not followed. A signature is a `#[Signature]` attribute, a `$signature` default, or a `$this->signature` the constructor assigns before `parent::__construct()`. A trait's constructor counts only when the class declares none, so a class constructor that shadows a trait's registering one (stancl/tenancy's `HasATenantsOption`) is reported. Framework classes (`Illuminate\`, `Symfony\`) are taken as never calling `specifyParameters()` but from `Command::__construct()`, as in Laravel 13.48, and a `getOptions()` the framework itself declares is never reported.
+
+It declines, never reports, when the way to `specifyParameters()` passes through code the run did not analyse: a parent class or trait from a vendor package other than the framework, or one a partial run leaves out. PHPStan reads a trait's methods only when the trait's file is analysed, so a command whose constructor comes from a vendor trait is not reported either way. `phpstan analyse` on one file reports only what the analysed files settle. A `specifyParameters()` call under a condition counts as registration. A `$this->signature` assigned under a condition, or in a parent constructor the running one calls, is not read, so that command is not reported. Abstract commands are not reported.
+
+The fix is to declare the options and arguments in the signature, or to call `$this->specifyParameters()` after `parent::__construct()`.
 
 ### Action namespace assumption
 
