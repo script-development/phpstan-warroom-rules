@@ -300,10 +300,11 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         $this->analyse([self::MODELS, self::FIXTURES . $file], [
             [self::message('get', $file, 20), 22],
             [self::message('get', $file, 27, self::path($file, 27, 28, 30)), 30],
-            [self::message('get', $file, 35, self::path($file, 35, 88, 93, 37)), 37],
-            [sprintf(self::MESSAGE, 'get', 'App\CredentialDerivedCacheKey\Models\Ledger::$iban (read at TaintPath.php:43), ' . self::VAULT_KEY . ' (read at TaintPath.php:42)') . ' Path: ' . self::path($file, 43, 44, 46) . '; ' . self::path($file, 42, 44, 46) . '.', 46],
-            [self::message('get', $file, 51, self::path($file, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61)), 61],
-            [self::message('get', $file, 66, self::path($file, 66, 67, 68, 69, 70) . ' -> ... -> ' . self::path($file, 73, 74, 75, 76, 78)), 78],
+            [self::message('get', $file, 35, self::path($file, 35, 36, 38)), 38],
+            [self::message('get', $file, 43, self::path($file, 43, 96, 101, 45)), 45],
+            [sprintf(self::MESSAGE, 'get', 'App\CredentialDerivedCacheKey\Models\Ledger::$iban (read at TaintPath.php:51), ' . self::VAULT_KEY . ' (read at TaintPath.php:50)') . ' Path: ' . self::path($file, 51, 52, 54) . '; ' . self::path($file, 50, 52, 54) . '.', 54],
+            [self::message('get', $file, 59, self::path($file, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69)), 69],
+            [self::message('get', $file, 74, self::path($file, 74, 75, 76, 77, 78) . ' -> ... -> ' . self::path($file, 81, 82, 83, 84, 86)), 86],
         ]);
     }
 

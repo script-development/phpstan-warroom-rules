@@ -30,6 +30,14 @@ final readonly class TaintPath
         return $this->cache->get($key);
     }
 
+    public function namesAChainedAssignmentOnce(Vault $vault): mixed
+    {
+        $first = $second = $vault->api_key;
+        $key = 'vault:' . $first;
+
+        return $this->cache->get($key);
+    }
+
     public function namesAPropertyAndAReturn(Vault $vault): mixed
     {
         $this->box->hold($vault->api_key);
