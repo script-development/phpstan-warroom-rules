@@ -14,6 +14,7 @@ use RecursiveIteratorIterator;
 use ReflectionClass;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 use SplFileInfo;
@@ -53,6 +54,7 @@ final class ExtensionRegistrationTest extends TestCase
     private const array HELPERS = [
         AppendOnlyLogMessage::class,
         AuditWriteMarker::class,
+        ClassName::class,
         FacadeServices::class,
         NamespacePrefix::class,
     ];
