@@ -14,9 +14,12 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\FileTypeMapper;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
+use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
 
 use function in_array;
+use function mb_strtolower;
 
 /**
  * Forbids update / delete / forceDelete / forceDeleteQuietly instance calls and
@@ -37,14 +40,18 @@ use function in_array;
  * the `logRule.logModification` identifier so consumer suppressions cover the
  * whole rule with one entry.
  *
+ * A method marked `@audit-retention-prune <KEY>` may delete, and one marked
+ * `@audit-anonymisation <KEY>` may update: `AuditWriteMarker` reads the marker,
+ * and a marker without an ADR or ticket key exempts nothing.
+ *
  * Substring matching is intentionally broad. False positives on classes like
  * "Catalog", "Blog", "Terminology", or domain models that include "log" in the
  * name should be suppressed per-territory via phpstan.neon ignoreErrors,
  * scoped to the offending path.
  *
- * `DB::table('logs')->truncate()` (and its
- * `connection('...')->table('logs')->truncate()` /
- * `$this->db->table('logs')->truncate()` variants) is covered by the sibling
+ * `DB::table('logs')->truncate()`, `->delete()`, `->update()`, `->upsert()`
+ * and `->forceDelete()` (and their `connection('...')->table('logs')` /
+ * `$this->db->table('logs')` variants) are covered by the sibling
  * `LogBuilderTruncateRule`, which inspects the fluent chain for a `table()`
  * call with a Log-named string-literal argument. Both rules share the
  * `logRule.logModification` identifier so consumer `phpstan.neon`
@@ -60,6 +67,10 @@ final class LogRule implements Rule
     private const array FORBIDDEN_INSTANCE_METHODS = ['delete', 'forcedelete', 'forcedeletequietly', 'update'];
 
     private const array FORBIDDEN_STATIC_METHODS = ['destroy', 'forcedestroy'];
+
+    public function __construct(
+        private readonly FileTypeMapper $fileTypeMapper,
+    ) {}
 
     public function getNodeType(): string
     {
@@ -91,7 +102,7 @@ final class LogRule implements Rule
             return [];
         }
 
-        return $this->errorIfReceiverIsLog($node->name->toString(), $scope->getType($node->var)->getReferencedClasses());
+        return $this->errorIfReceiverIsLog($node->name->toString(), $scope->getType($node->var)->getReferencedClasses(), $scope);
     }
 
     /**
@@ -110,7 +121,7 @@ final class LogRule implements Rule
             ? [$scope->resolveName($node->class)]
             : $scope->getType($node->class)->getReferencedClasses();
 
-        return $this->errorIfReceiverIsLog($node->name->toString(), $referencedClasses);
+        return $this->errorIfReceiverIsLog($node->name->toString(), $referencedClasses, $scope);
     }
 
     /**
@@ -118,15 +129,21 @@ final class LogRule implements Rule
      *
      * @return list<IdentifierRuleError>
      */
-    private function errorIfReceiverIsLog(string $method, array $referencedClasses): array
+    private function errorIfReceiverIsLog(string $method, array $referencedClasses, Scope $scope): array
     {
         foreach ($referencedClasses as $referencedClass) {
             if (
                 mb_stripos($referencedClass, 'Log') !== false
                 || mb_stripos($referencedClass, 'logs') !== false
             ) {
+                $markerHint = AuditWriteMarker::hint(mb_strtolower($method), $scope, $this->fileTypeMapper);
+
+                if ($markerHint === null) {
+                    return [];
+                }
+
                 return [
-                    RuleErrorBuilder::message(AppendOnlyLogMessage::for($method, $referencedClass, 'class', self::IDENTIFIER))
+                    RuleErrorBuilder::message(AppendOnlyLogMessage::for($method, $referencedClass, 'class', self::IDENTIFIER, $markerHint))
                         ->identifier(self::IDENTIFIER)
                         ->build(),
                 ];
