@@ -381,3 +381,21 @@ final class AssignsTheSignatureConditionally extends Command
         return [['force', null, 1, '']];
     }
 }
+
+// Property names are case-sensitive: this sets another property, not the signature.
+final class AssignsTheSignatureInCapitals extends Command
+{
+    public function __construct()
+    {
+        $this->SIGNATURE = 'silent:assigns-signature-in-capitals';
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

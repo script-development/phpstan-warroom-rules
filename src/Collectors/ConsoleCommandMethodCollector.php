@@ -136,7 +136,7 @@ final readonly class ConsoleCommandMethodCollector implements Collector
                 && $expr->var->var instanceof Variable
                 && $expr->var->var->name === 'this'
                 && $expr->var->name instanceof Identifier
-                && $expr->var->name->toString() === 'signature'
+                && $expr->var->name->name === 'signature'
                 && !($expr->expr instanceof ConstFetch && $expr->expr->name->toLowerString() === 'null')
             ) {
                 return true;
