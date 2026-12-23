@@ -67,6 +67,15 @@ final class Pwr0004NeverCalls
         }
     }
 
+    public function callsAGenericFunctionOnNothing(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            pwr0004_first([]);
+        }
+    }
+
     public function note(string $reason): void {}
 
     public function reject(string $reason): never
@@ -91,4 +100,16 @@ final class Pwr0004NeverCalls
 function pwr0004_refuse(): never
 {
     throw new RuntimeException('refused');
+}
+
+/**
+ * @template T
+ *
+ * @param list<T> $items
+ *
+ * @return T
+ */
+function pwr0004_first(array $items): mixed
+{
+    return $items[0];
 }

@@ -20,7 +20,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use PHPStan\Type\NeverType;
+use PHPStan\Type\NonAcceptingNeverType;
 use PHPStan\Type\ObjectType;
 use Psr\Log\LoggerInterface;
 
@@ -46,8 +46,9 @@ use function sprintf;
  *
  *   - no `throw` expression,
  *   - no call typed `never` — a function, method or static method whose
- *     declared return type is `never`, so it always throws or exits; a
- *     nullsafe call may not run, so it does not count,
+ *     declared return type, native or PHPDoc, is `never`, so it always throws
+ *     or exits. A nullsafe call may not run, and a generic return that only
+ *     resolves to `never` (`first([])`) was never declared so; neither counts,
  *   - no reporting call — a call that RESOLVES to the global `report()` /
  *     `report_if()` / `report_unless()` / `logger()` / `info()` helper (a
  *     same-namespace function of that name, or an alias of another function,
@@ -155,9 +156,7 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
             return false;
         }
 
-        $type = $scope->getType($node);
-
-        return $type instanceof NeverType && $type->isExplicit();
+        return $scope->getType($node) instanceof NonAcceptingNeverType;
     }
 
     private function isReportingCall(Node $node, Scope $scope): bool
