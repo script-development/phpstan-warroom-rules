@@ -865,6 +865,14 @@ final class ForbidAdHocDateParsingRuleTest extends RuleTestCase
         ];
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/CaseFolding/Names/Actions.php'],
+            [[self::expected('date::parse()'), 103]],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return $this->ruleOverride ?? new ForbidAdHocDateParsingRule(self::createReflectionProvider());

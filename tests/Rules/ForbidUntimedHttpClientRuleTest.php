@@ -165,6 +165,16 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/CaseFolding/Names/Services.php'],
+            [
+                [self::MESSAGE, 16],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidUntimedHttpClientRule;

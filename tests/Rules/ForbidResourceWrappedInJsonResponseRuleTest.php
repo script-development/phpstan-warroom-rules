@@ -189,6 +189,20 @@ final class ForbidResourceWrappedInJsonResponseRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAFunctionOrClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceWrappedInJsonResponse/_stubs.php',
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Controllers.php',
+            ],
+            [
+                [self::MESSAGE, 29],
+                [self::MESSAGE, 34],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return $this->ruleOverride ?? new ForbidResourceWrappedInJsonResponseRule;
