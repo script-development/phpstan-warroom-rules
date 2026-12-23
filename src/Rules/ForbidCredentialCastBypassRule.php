@@ -162,8 +162,7 @@ use function strcasecmp;
  * model per run, bounded by this rule's own per-FQCN cache.
  *
  * **Every file the map is read from is declared to the result cache**, through
- * `DependencyTracker::trackFileDependency()`, and a configured model that does
- * not exist through `trackClassDependency()`. PHPStan re-analyses a file when
+ * `DependencyTracker::trackFileDependency()`. PHPStan re-analyses a file when
  * what a file it depends on DECLARES changes, signatures and PHPDocs but not a
  * method body or a property default, so a cast added to the model, an ancestor
  * or a trait would otherwise leave every unchanged write site to it reported
@@ -538,7 +537,6 @@ final class ForbidCredentialCastBypassRule implements Rule
             // clean. Staying silent here would be a fail-open on the one rule
             // whose whole value is catching a silent plaintext write.
             if ($resolution['missing']) {
-                $scope->trackClassDependency($modelFqcn);
                 $errors[] = $this->buildConfiguredModelMissingError($node, $modelFqcn);
             }
 

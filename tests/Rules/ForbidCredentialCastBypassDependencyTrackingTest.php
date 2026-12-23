@@ -5,7 +5,6 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
 use PHPStan\Analyser\FileAnalyser;
-use PHPStan\Analyser\ResultCache\ClassResultCacheValueExtension;
 use PHPStan\Analyser\ResultCache\FileResultCacheValueExtension;
 use PHPStan\Collectors\Registry as CollectorRegistry;
 use PHPStan\Rules\Registry as RuleRegistry;
@@ -22,16 +21,11 @@ final class ForbidCredentialCastBypassDependencyTrackingTest extends PHPStanTest
 
     public function testEveryFileACastMapIsReadFromIsAFileDependencyOfTheWriteSite(): void
     {
-        $tracked = $this->tracked(FileResultCacheValueExtension::class);
+        $tracked = $this->trackedFiles();
 
         foreach (['ResultCacheUser', 'ResultCachePropertyUser', 'ResultCacheChild', 'ResultCacheBase', 'ResultCacheTraitUser', 'ResultCacheHasCasts'] as $source) {
             self::assertContains((string) realpath(self::FIXTURES . $source . '.php'), $tracked, $source);
         }
-    }
-
-    public function testAConfiguredModelThatDoesNotExistIsAClassDependencyOfTheWriteSite(): void
-    {
-        self::assertContains('App\Models\CredentialCastBypass\ResultCacheMissing', $this->tracked(ClassResultCacheValueExtension::class));
     }
 
     /**
@@ -41,14 +35,13 @@ final class ForbidCredentialCastBypassDependencyTrackingTest extends PHPStanTest
     {
         return [
             __DIR__ . '/../../extension.neon',
-            self::FIXTURES . 'ResultCache.neon',
         ];
     }
 
     /**
-     * @return list<string> the keys tracked through one result-cache value extension
+     * @return list<string> the files the write site's analysis depends on by contents
      */
-    private function tracked(string $extensionClass): array
+    private function trackedFiles(): array
     {
         $file = (string) realpath(self::FIXTURES . 'ResultCacheWrites.php');
         $container = self::getContainer();
@@ -64,7 +57,7 @@ final class ForbidCredentialCastBypassDependencyTrackingTest extends PHPStanTest
         $keys = [];
 
         foreach ($result->getValueDependencies()['values'] as [$extension, $key]) {
-            if ($extension === $extensionClass) {
+            if ($extension === FileResultCacheValueExtension::class) {
                 $keys[] = $key;
             }
         }

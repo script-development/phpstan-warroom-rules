@@ -1,3 +1,0 @@
-parameters:
-    credentialCastTableModels:
-        result_cache_users: 'App\Models\CredentialCastBypass\ResultCacheMissing'
