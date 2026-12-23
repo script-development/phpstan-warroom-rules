@@ -154,6 +154,9 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidHttpExceptionInActionsRule
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidValidationExceptionInActionsRule
+        tags: [phpstan.rules.rule]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidResourceWrappedInJsonResponseRule
         arguments:
             controllerNamespacePrefixes: %controllerNamespacePrefixes%
