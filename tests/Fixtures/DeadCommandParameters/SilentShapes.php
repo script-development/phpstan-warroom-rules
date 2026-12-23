@@ -341,3 +341,22 @@ final class AssignsAnotherInstancesSignature extends Command
         return [['force', null, 1, '']];
     }
 }
+
+// Without the parent call nothing gives it a signature, nor registers anything.
+final class NeverCallsTheParentConstructor extends Command
+{
+    public function __construct()
+    {
+        $this->prepare();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+
+    private function prepare(): void {}
+}
