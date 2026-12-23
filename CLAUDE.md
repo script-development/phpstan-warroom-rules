@@ -29,8 +29,8 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidInlineArrayJsonResponseInControllersRule` | ADR-0009 | `forbidInlineArrayJsonResponseInControllers.arrayPayload` | v0.8.0 |
 | `ForbidRawExceptionMessageInResponseRule` | War-room §Explicit over implicit + info-disclosure hardening | `forbidRawExceptionMessageInResponse.rawMessageInResponse` | v0.8.0 |
 | `ForbidSentinelFallbackOnNarrowingHelperRule` | War-room §Explicit over implicit + fail-closed data integrity | `forbidSentinelFallbackOnNarrowingHelper.sentinelFallback` | v0.11.0 |
-| `LogRule` | ADR-0001 §Append-only | `logRule.logModification` | v0.1.0; static `destroy()` / `forceDestroy()` v0.3.0 |
-| `LogBuilderTruncateRule` | ADR-0001 §Append-only | `logRule.logModification` (shared with `LogRule`) | v0.3.0 |
+| `LogRule` | ADR-0001 §Append-only | `logRule.logModification` | v0.1.0; static `destroy()` / `forceDestroy()` v0.3.0; the method markers Unreleased |
+| `LogBuilderTruncateRule` | ADR-0001 §Append-only | `logRule.logModification` (shared with `LogRule`) | v0.3.0; `delete()` / `update()` / `upsert()` / `forceDelete()` and the method markers Unreleased |
 | `EnforceAuditSnapshotOnRetryRule` | ADR-0001 §Snapshot-on-Retry Safety | `enforceAuditSnapshotOnRetry.firstStatementMustResetState` | v0.2.0; `App\Audit` and the one-hop logger seam Unreleased |
 | `EnforceAuditTransactionScopeRule` | ADR-0029 | `enforceAuditTransactionScope.nonTransactionalMutationInClosure` | v0.4.0 |
 | `ForbidEloquentMutationInControllersRule` | ADR-0011 + ADR-0019 | `forbidEloquentMutationInControllers.eloquentMutationInController` | v0.4.0 |
@@ -49,6 +49,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidMixedConfigInjectionRule` | ADR-0016 § Type Safety | `forbidMixedConfigInjection.untypedConfigParameter` | v0.14.0 |
 | `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | v0.14.0 |
 | `ForbidArrayFillableModelRule` | ADR-0019 | `forbidArrayFillableModel.massAssignmentDeclared` | Unreleased |
+| `ForbidDeadCommandParametersRule` | War-room §Explicit over implicit (#1) | `forbidDeadCommandParameters.neverRegistered` | Unreleased |
 | `ConnectionTransactionReturnTypeExtension` | (type extension, no rule) | — | v0.1.0 |
 
 What each rule flags, and why, is in its class docblock and the README. What neither holds:
