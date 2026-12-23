@@ -141,9 +141,6 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
         return $models;
     }
 
-    /**
-     * The action of the route definition that the chain under `->can()` starts from.
-     */
     private function routeAction(MethodCall $can): ?Arg
     {
         for ($call = $can->var; $call instanceof MethodCall || $call instanceof StaticCall; $call = $call instanceof MethodCall ? $call->var : null) {
