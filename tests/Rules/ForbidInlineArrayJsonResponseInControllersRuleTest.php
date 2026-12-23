@@ -241,6 +241,20 @@ final class ForbidInlineArrayJsonResponseInControllersRuleTest extends RuleTestC
         );
     }
 
+    public function testReadsAFunctionOrClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/InlineArrayJsonResponse/_stubs.php',
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Controllers.php',
+            ],
+            [
+                [self::MESSAGE, 19],
+                [self::MESSAGE, 24],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return $this->ruleOverride ?? new ForbidInlineArrayJsonResponseInControllersRule;

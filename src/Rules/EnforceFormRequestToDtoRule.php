@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
 use Illuminate\Foundation\Http\FormRequest;
+use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
@@ -14,15 +15,19 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
+use function array_map;
+use function implode;
 use function in_array;
+use function preg_match;
 use function sprintf;
 
 /**
  * Enforces ADR-0012 §FormRequest → DTO Flow: every concrete `FormRequest`
  * subclass must define (or inherit) a `toDto()` method — or its ADR-0020
- * bulk-list sibling `toDtos()` (one request → `list<…Data>`) — so validated
+ * bulk-list sibling `toDtos()` (one request → `list<…Data>`), or a name the
+ * consumer adds to these two in `formRequestToDtoMethodNames` — so validated
  * input crosses the HTTP boundary as a typed DTO, never as a raw validated
- * array. Without either method, controllers hand `$request->validated()`
+ * array. Without one, controllers hand `$request->validated()`
  * arrays to Actions — untyped, key-renameable, and invisible to static
  * analysis.
  *
@@ -44,11 +49,11 @@ use function sprintf;
  * Detection (all three must hold):
  *   1. Class transitively extends the configured base class.
  *   2. Class is concrete (abstract intermediates are exempt).
- *   3. Class neither declares nor inherits a `toDto()` OR `toDtos()`
- *      method — own declarations, parent-class declarations, and
- *      trait-provided methods of EITHER name all satisfy the contract
- *      (mirroring the source-of-truth Pest test's `method_exists()` matcher,
- *      which already accepts both). `toDtos()` is the ADR-0020 bulk-list
+ *   3. Class neither declares nor inherits a method the contract above
+ *      accepts — own declarations, parent-class declarations, and
+ *      trait-provided methods all satisfy it (mirroring the source-of-truth
+ *      Pest test's `method_exists()` matcher, which accepts `toDto()` and
+ *      `toDtos()`). `toDtos()` is the ADR-0020 bulk-list
  *      convention (bulk-reorder requests convert to `list<…Data>`); the
  *      singular check alone false-positived on every such request.
  *
@@ -96,17 +101,42 @@ final class EnforceFormRequestToDtoRule implements Rule
      */
     private const array DTO_METHOD_NAMES = ['toDto', 'toDtos'];
 
+    private const string METHOD_NAME_PATTERN = '/\A[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*\z/';
+
+    private string $formRequestBaseClass;
+
+    /** @var list<string> */
+    private array $dtoMethodNames;
+
     /**
-     * @param list<string> $exemptClasses fully-qualified class names to skip
-     *                                    (exact-FQCN match); the class-keyed
-     *                                    alternative to `ignoreErrors`,
-     *                                    supplied only from consumer config
+     * @param list<string> $exemptClasses  fully-qualified class names to skip
+     *                                     (exact-FQCN match); the class-keyed
+     *                                     alternative to `ignoreErrors`,
+     *                                     supplied only from consumer config
+     * @param list<string> $dtoMethodNames method names accepted besides
+     *                                     `toDto` and `toDtos`
+     *
+     * @throws InvalidArgumentException
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $formRequestBaseClass = FormRequest::class,
+        ?string $formRequestBaseClass = null,
         private array $exemptClasses = [],
-    ) {}
+        array $dtoMethodNames = [],
+    ) {
+        if ($formRequestBaseClass !== null && !$reflectionProvider->hasClass($formRequestBaseClass)) {
+            throw new InvalidArgumentException(sprintf("formRequestBaseClass '%s' names no class. A base that does not exist switches the rule off, so it is refused rather than skipped.", $formRequestBaseClass));
+        }
+
+        foreach ($dtoMethodNames as $name) {
+            if (preg_match(self::METHOD_NAME_PATTERN, $name) !== 1) {
+                throw new InvalidArgumentException(sprintf("formRequestToDtoMethodNames entry '%s' is not a method name (e.g. 'toFilterDto'). A malformed entry would accept no method, so it is refused rather than skipped.", $name));
+            }
+        }
+
+        $this->formRequestBaseClass = $formRequestBaseClass ?? FormRequest::class;
+        $this->dtoMethodNames = [...self::DTO_METHOD_NAMES, ...$dtoMethodNames];
+    }
 
     public function getNodeType(): string
     {
@@ -131,7 +161,7 @@ final class EnforceFormRequestToDtoRule implements Rule
             return [];
         }
 
-        foreach (self::DTO_METHOD_NAMES as $method) {
+        foreach ($this->dtoMethodNames as $method) {
             if ($classReflection->hasNativeMethod($method)) {
                 return [];
             }
@@ -147,9 +177,10 @@ final class EnforceFormRequestToDtoRule implements Rule
 
         return [
             RuleErrorBuilder::message(sprintf(
-                '%s extends FormRequest but does not define a toDto()/toDtos() method, so its validated data can only reach an Action as a raw array (ADR-0012). '
+                '%s extends FormRequest but does not define a %s method, so its validated data can only reach an Action as a raw array (ADR-0012). '
                 . 'Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.',
                 $classReflection->getName(),
+                implode('/', array_map(static fn(string $name): string => $name . '()', $this->dtoMethodNames)),
             ))
                 ->identifier('enforceFormRequestToDto.missingToDtoMethod')
                 ->line($classNode->getStartLine())

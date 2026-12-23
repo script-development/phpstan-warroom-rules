@@ -6,6 +6,7 @@ namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPStan\Type\FileTypeMapper;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\LogRule;
 
 /**
@@ -13,13 +14,17 @@ use ScriptDevelopment\PhpstanWarroomRules\Rules\LogRule;
  */
 final class LogRuleTest extends RuleTestCase
 {
+    private const string PRUNE_HINT = ' If this is a sanctioned retention prune, mark the method `@audit-retention-prune <ADR or ticket key>`.';
+
+    private const string ANONYMISATION_HINT = ' If this is a sanctioned anonymisation, mark the method `@audit-anonymisation <ADR or ticket key>`.';
+
     public function testFlagsUpdateOnLogClass(): void
     {
         $this->analyse(
             [__DIR__ . '/../Fixtures/LogRule/UpdatesAuditLog.php'],
             [
                 [
-                    self::message('Calling update() on App\Models\AuditLog'),
+                    self::message('Calling update() on App\Models\AuditLog', self::ANONYMISATION_HINT),
                     11,
                 ],
             ],
@@ -32,7 +37,7 @@ final class LogRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/LogRule/DeletesAuditLog.php'],
             [
                 [
-                    self::message('Calling delete() on App\Models\AuditLog'),
+                    self::message('Calling delete() on App\Models\AuditLog', self::PRUNE_HINT),
                     11,
                 ],
             ],
@@ -45,7 +50,7 @@ final class LogRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/LogRule/ForceDeletesAuditLog.php'],
             [
                 [
-                    self::message('Calling forceDelete() on App\Models\AuditLog'),
+                    self::message('Calling forceDelete() on App\Models\AuditLog', self::PRUNE_HINT),
                     11,
                 ],
             ],
@@ -58,7 +63,7 @@ final class LogRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/LogRule/ForceDeletesQuietlyAuditLog.php'],
             [
                 [
-                    self::message('Calling forceDeleteQuietly() on App\Models\AuditLog'),
+                    self::message('Calling forceDeleteQuietly() on App\Models\AuditLog', self::PRUNE_HINT),
                     11,
                 ],
             ],
@@ -71,7 +76,7 @@ final class LogRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/LogRule/DestroysAuditLog.php'],
             [
                 [
-                    self::message('Calling destroy() on App\Models\AuditLog'),
+                    self::message('Calling destroy() on App\Models\AuditLog', self::PRUNE_HINT),
                     11,
                 ],
             ],
@@ -84,7 +89,7 @@ final class LogRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/LogRule/ForceDestroysAuditLog.php'],
             [
                 [
-                    self::message('Calling forceDestroy() on App\Models\AuditLog'),
+                    self::message('Calling forceDestroy() on App\Models\AuditLog', self::PRUNE_HINT),
                     11,
                 ],
             ],
@@ -127,20 +132,38 @@ final class LogRuleTest extends RuleTestCase
                 __DIR__ . '/../Fixtures/CaseFolding/Global.php',
             ],
             [
-                [self::message('Calling DELETE() on App\Models\AuditLog'), 16],
-                [self::message('Calling Destroy() on App\Models\AuditLog'), 21],
+                [self::message('Calling DELETE() on App\Models\AuditLog', self::PRUNE_HINT), 16],
+                [self::message('Calling Destroy() on App\Models\AuditLog', self::PRUNE_HINT), 21],
+            ],
+        );
+    }
+
+    public function testAMarkerExemptsOnlyTheWritesItNamesAndOnlyWithAKey(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/LogRule/AuditLog.php',
+                __DIR__ . '/../Fixtures/LogRule/MarkedAuditLogWrites.php',
+            ],
+            [
+                [self::message('Calling delete() on App\Models\AuditLog', self::PRUNE_HINT), 34],
+                [self::message('Calling delete() on App\Models\AuditLog', ' The @audit-retention-prune marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-retention-prune <KEY>`.'), 42],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 50],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 58],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 66],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 74],
             ],
         );
     }
 
     protected function getRule(): Rule
     {
-        return new LogRule;
+        return new LogRule(self::getContainer()->getByType(FileTypeMapper::class));
     }
 
-    private static function message(string $call): string
+    private static function message(string $call, string $hint = ''): string
     {
         return $call . ' modifies a log. Log and audit records are append-only (ADR-0001): record a new entry instead of changing or removing one. '
-            . 'The rule matches "log" anywhere in the class name; if this is not a log, ignore logRule.logModification for this path in phpstan.neon.';
+            . 'The rule matches "log" anywhere in the class name; if this is not a log, ignore logRule.logModification for this path in phpstan.neon.' . $hint;
     }
 }

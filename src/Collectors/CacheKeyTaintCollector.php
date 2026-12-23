@@ -54,6 +54,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 
 use function array_any;
 use function array_filter;
@@ -115,14 +116,17 @@ use function str_starts_with;
  * them, since a list is only ever entered at its start. A method holding a
  * `goto` records no kills — a jump can land past one.
  *
+ * Every flow and every call also carries the line it is made on: the places
+ * a report's path names.
+ *
  * @phpstan-type Atom array{0: string, 1: string, 2?: int}
  * @phpstan-type Term list<Atom>
  * @phpstan-type Facts array{
  *     scope: string,
  *     params?: list<string>,
  *     kills?: list<array{string, int, int, int}>,
- *     flows?: list<array{string, Term, int|null}>,
- *     call?: array{string, Term, array<string, array<string, Term>>},
+ *     flows?: list<array{string, Term, int|null, int}>,
+ *     call?: array{string, Term, array<string, array<string, Term>>, int},
  *     sink?: array{string, int, Term},
  * }
  *
@@ -219,12 +223,12 @@ final class CacheKeyTaintCollector implements Collector
         $key = $this->scopeKey($scope);
 
         if ($node instanceof Assign || $node instanceof AssignOp) {
-            return $this->flows($key, $this->assignment($node->var, $this->halves($node->expr, $scope), $scope), $this->definedAt($node, $scope));
+            return $this->flows($key, $this->assignment($node->var, $this->halves($node->expr, $scope), $scope), $this->definedAt($node, $scope), $node->getStartLine());
         }
 
         if ($node instanceof AssignRef) {
             // A reference is written through in both directions, whenever either side is written.
-            return $this->flows($key, [...$this->assignment($node->var, $this->halves($node->expr, $scope), $scope), ...$this->assignment($node->expr, $this->halves($node->var, $scope), $scope)], null);
+            return $this->flows($key, [...$this->assignment($node->var, $this->halves($node->expr, $scope), $scope), ...$this->assignment($node->expr, $this->halves($node->var, $scope), $scope)], null, $node->getStartLine());
         }
 
         if ($node instanceof Foreach_) {
@@ -235,18 +239,18 @@ final class CacheKeyTaintCollector implements Collector
                 $flows = [...$flows, ...$this->assignment($node->keyVar, [$index, $index, $index, $index], $scope)];
             }
 
-            $flows = $this->placed($flows, $this->definedAt($node, $scope));
+            $flows = $this->placed($flows, $this->definedAt($node, $scope), $node->getStartLine());
 
             if ($node->byRef) {
                 $back = $this->term($node->valueVar, $scope);
-                $flows = [...$flows, ...$this->placed($this->assignment($node->expr, [$back, $back, $back, $back], $scope), null)];
+                $flows = [...$flows, ...$this->placed($this->assignment($node->expr, [$back, $back, $back, $back], $scope), null, $node->getStartLine())];
             }
 
             return $this->placedFlows($key, $flows);
         }
 
         if ($node instanceof Return_ && $node->expr instanceof Expr && !$scope->isInAnonymousFunction()) {
-            return $this->flows($key, [['r', $this->term($node->expr, $scope)]], null);
+            return $this->flows($key, [['r', $this->term($node->expr, $scope)]], null, $node->getStartLine());
         }
 
         if ($node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof StaticCall || $node instanceof New_ || $node instanceof FuncCall) {
@@ -283,7 +287,7 @@ final class CacheKeyTaintCollector implements Collector
             $params[] = $param->var->name;
 
             if ($param->isPromoted() && $class->hasNativeProperty($param->var->name)) {
-                $flows[] = ['p|' . $this->propertyOwner($class, $param->var->name) . '|' . $param->var->name, [['v', $param->var->name]], null];
+                $flows[] = ['p|' . $this->propertyOwner($class, $param->var->name) . '|' . $param->var->name, [['v', $param->var->name]], null, $param->getStartLine()];
             }
         }
 
@@ -361,23 +365,23 @@ final class CacheKeyTaintCollector implements Collector
      *
      * @return Facts|null
      */
-    private function flows(string $scope, array $flows, ?int $at): ?array
+    private function flows(string $scope, array $flows, ?int $at, int $line): ?array
     {
-        return $this->placedFlows($scope, $this->placed($flows, $at));
+        return $this->placedFlows($scope, $this->placed($flows, $at, $line));
     }
 
     /**
      * @param list<array{string, Term}> $flows
      *
-     * @return list<array{string, Term, int|null}>
+     * @return list<array{string, Term, int|null, int}>
      */
-    private function placed(array $flows, ?int $at): array
+    private function placed(array $flows, ?int $at, int $line): array
     {
-        return array_map(static fn(array $flow): array => [$flow[0], $flow[1], $at], $flows);
+        return array_map(static fn(array $flow): array => [$flow[0], $flow[1], $at, $line], $flows);
     }
 
     /**
-     * @param list<array{string, Term, int|null}> $flows
+     * @param list<array{string, Term, int|null, int}> $flows
      *
      * @return Facts|null
      */
@@ -518,7 +522,7 @@ final class CacheKeyTaintCollector implements Collector
         }
 
         $fallback = $this->union(array_map(static fn(Arg $argument): Expr => $argument->value, $arguments), $nodeScope);
-        $facts = ['scope' => $scope, 'call' => [$this->callId($node), $fallback, $callees]];
+        $facts = ['scope' => $scope, 'call' => [$this->callId($node), $fallback, $callees, $node->getStartLine()]];
         $sink = $this->sink($node, $nodeScope);
 
         if ($sink !== null) {
@@ -806,9 +810,11 @@ final class CacheKeyTaintCollector implements Collector
                 return null;
             }
 
-            return match ($scope->resolveName($node->class)) {
-                Cache::class => 'cache',
-                RateLimiterFacade::class => 'rateLimiter',
+            $class = $scope->resolveName($node->class);
+
+            return match (true) {
+                ClassName::is($class, Cache::class) => 'cache',
+                ClassName::is($class, RateLimiterFacade::class) => 'rateLimiter',
                 default => null,
             };
         }
