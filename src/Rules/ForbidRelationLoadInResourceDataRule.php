@@ -29,8 +29,7 @@ use function sprintf;
  * that loads for itself runs its queries once per row when a list endpoint
  * builds it for each model.
  *
- * Doctrine source: ADR-0009, amendment of 2026-07-03 — the caller supplies the
- * relations, the response class only reads them.
+ * Doctrine source: ADR-0009, amendment of 2026-07-03.
  *
  * Scope: classes whose ancestor chain includes the configured base FQCN
  * (`resourceDataBaseClass`, shared with `EnforceResourceDataValidatorOptInRule`).

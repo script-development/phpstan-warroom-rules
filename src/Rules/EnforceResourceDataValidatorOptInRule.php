@@ -48,8 +48,8 @@ use function sprintf;
  * Detection (all three must hold):
  *   1. Class transitively extends the configured base class.
  *   2. Class declares at least one of `EAGER_LOAD` / `EAGER_LOAD_COUNT` /
- *      `EAGER_LOAD_SUM` as an own constant with a non-empty array value (empty array `[]`
- *      is a no-op and does not fire).
+ *      `EAGER_LOAD_SUM` as an own constant with a non-empty array value
+ *      (empty array `[]` is a no-op and does not fire).
  *   3. Class body does NOT contain a method-call or static-call with name
  *      `validateRelationsLoaded` anywhere in any method (recursive walk).
  *
