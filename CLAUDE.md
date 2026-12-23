@@ -90,13 +90,14 @@ Phase 2 expands the rule set: `EnforceAuditSnapshotOnRetryRule` (ADR-0001 §Snap
 
 ## CI
 
-`.github/workflows/ci.yml` runs three jobs, all rolled up into the single required check `ci-passed`:
+`.github/workflows/ci.yml` runs four jobs, all rolled up into the single required check `ci-passed`:
 
 | Job | Matrix | Runs |
 |---|---|---|
 | `check` | PHP `8.4`, `8.5` | audit + format + phpstan + coverage + coverage gate; mutation on the `8.4` leg only. Installs the locked versions from `composer.lock`. |
 | `check-lowest-laravel` | PHP `8.4`, `8.5` × `illuminate/* ^12.0` | phpstan + tests only. |
 | `check-production-tree` | PHP `8.4`, `--no-dev` install | phpstan only, on the tree a consumer actually installs. |
+| `release-steps` | none | `bin/release-steps-check.sh`: runs `release.yml`'s three shell steps, read out of the workflow, against fixture changelogs, tags and repositories, with a stub `gh`. |
 
 `ci-passed` requires every upstream lane to report `success`. It previously failed only on `failure` or `cancelled`, so a **skipped** lane passed the rollup — nothing skips today, but `ci-passed` is the only required check on `main`, so the first `if:` added upstream would have hollowed the gate out while still reporting green (WR-0852).
 
