@@ -161,6 +161,15 @@ final class Pwr0004NeverCalls
         }
     }
 
+    public function coalescesANeverCall(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $this->reject('fetch failed') ?? null;
+        }
+    }
+
     public function note(string $reason): void {}
 
     public function reject(string $reason): never
