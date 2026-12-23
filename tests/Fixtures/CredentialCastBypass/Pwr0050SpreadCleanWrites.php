@@ -137,7 +137,7 @@ final class Pwr0050SpreadCleanWrites
     }
 
     /**
-     * @param array{string, ...<class-string, array{password: string}>} $arguments
+     * @param array{string, ...<uppercase-string, array{password: string}>} $arguments
      */
     public function unsealedNamedTailThatCannotNameThePayloadSlot(array $arguments): void
     {
