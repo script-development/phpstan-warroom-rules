@@ -175,9 +175,12 @@ services:
             controllerNamespacePrefixes: %controllerNamespacePrefixes%
         tags: [phpstan.rules.rule]
     -
-        class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ResourceDataValidatorCollector
         arguments:
             resourceDataBaseClass: %resourceDataBaseClass%
+        tags: [phpstan.collector]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidRelationLoadInResourceDataRule
