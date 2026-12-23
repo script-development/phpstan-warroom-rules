@@ -12,8 +12,13 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector;
 
+use function array_fill_keys;
 use function array_key_exists;
 use function array_keys;
+use function array_reverse;
+use function array_slice;
+use function basename;
+use function count;
 use function explode;
 use function implode;
 use function in_array;
@@ -118,11 +123,21 @@ use function str_starts_with;
  * A sink inside a helper that receives the credential as a parameter reports
  * once, at the helper's line, whichever caller handed it the credential.
  *
+ * A report whose credential passed a place between the read and the key ends
+ * with that PATH, read to key, one `File.php:line` per write. Each slot keeps,
+ * per label, only the write that first put the label there and the slot that
+ * write read it from, so the path is the one the solve found first, not every
+ * one; past PATH_CAP places between the ends, the middle is elided.
+ *
  * Suppression: standard PHPStan inline-ignore mechanism on the identifier
  * `forbidCredentialDerivedCacheKey.keyFromEncryptedAttribute`.
  *
  * @phpstan-import-type Facts from CacheKeyTaintCollector
  * @phpstan-import-type Term from CacheKeyTaintCollector
+ *
+ * @phpstan-type Pointer array{'v', string, int|string}|array{'h'|'r'|'b'|'s', string}
+ * @phpstan-type Labels array<string, Pointer>
+ * @phpstan-type Held array<string, array{Pointer, string}>
  *
  * @implements Rule<CollectedDataNode>
  */
@@ -141,25 +156,27 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     /** Each half a local keeps apart => the prefix of its slot; no PHP variable name can start with one. */
     private const array LOCAL_SLOTS = ['v' => '', 'k' => '@keys:', 'e' => '@values:', 'i' => '@index:'];
 
+    private const int PATH_CAP = 8;
+
     /** @var array<string, array<string, true>> scope => parameter names, for every analysed method */
     private array $parameters = [];
 
     /** @var array<string, array<string, array{Term, array<string, array<string, Term>>}>> scope => call id => fallback term, callee => parameter => argument term */
     private array $calls = [];
 
-    /** @var array<string, array<int|string, array{array<string, true>, array<string, true>}>> `scope|variable` => offset it was given at => labels, parameters */
+    /** @var array<string, array<int|string, array{Held, array<string, true>}>> `scope|variable` => offset it was given at => labels, parameters */
     private array $values = [];
 
-    /** @var array<string, array{array<string, true>, array<string, true>}> scope => labels, parameters of its return value */
+    /** @var array<string, array{Held, array<string, true>}> scope => labels, parameters of its return value */
     private array $returns = [];
 
     /** @var array<string, array<string, list<array{int, int, int}>>> scope => variable => assignment offset, statement end, list end */
     private array $kills = [];
 
-    /** @var array<string, array<string, true>> heap slot => labels */
+    /** @var array<string, Held> heap slot => labels */
     private array $heap = [];
 
-    /** @var array<string, array<string, true>> `scope|parameter` => labels bound at any call site */
+    /** @var array<string, Held> `scope|parameter` => labels bound at any call site */
     private array $bound = [];
 
     private bool $changed = false;
@@ -199,13 +216,13 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         do {
             $this->changed = false;
 
-            foreach ($flows as [$scopeKey, $target, $term, $at]) {
-                $this->flow($scopeKey, $target, $term, $at);
+            foreach ($flows as [$scopeKey, $target, $term, $at, $place]) {
+                $this->flow($scopeKey, $target, $term, $at, $place);
             }
 
-            foreach ($binds as [$scopeKey, $callee, $parameter, $term]) {
+            foreach ($binds as [$scopeKey, $callee, $parameter, $term, $place]) {
                 $slot = $callee . '|' . $parameter;
-                $this->bound[$slot] = $this->merged($this->bound[$slot] ?? [], $this->concrete($this->evaluate($term, $scopeKey), $scopeKey));
+                $this->bound[$slot] = $this->held($this->bound[$slot] ?? [], $this->concrete($this->evaluate($term, $scopeKey), $scopeKey), $place);
             }
         } while ($this->changed);
 
@@ -214,8 +231,8 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
     /**
      * @param Facts                                                               $facts
-     * @param list<array{string, string, Term, int|null}>                         $flows
-     * @param list<array{string, string, string, Term}>                           $binds
+     * @param list<array{string, string, Term, int|null, string}>                 $flows
+     * @param list<array{string, string, string, Term, string}>                   $binds
      * @param array<string, array<int, array<string, list<array{string, Term}>>>> $sinks
      */
     private function index(array $facts, string $file, array &$flows, array &$binds, array &$sinks): void
@@ -234,8 +251,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             $this->kills[$scopeKey][$variable][] = [$at, $statementEnd, $listEnd];
         }
 
-        foreach ($facts['flows'] ?? [] as [$target, $term, $at]) {
-            $flows[] = [$scopeKey, $target, $term, $at];
+        $place = basename($file) . ':';
+
+        foreach ($facts['flows'] ?? [] as [$target, $term, $at, $line]) {
+            $flows[] = [$scopeKey, $target, $term, $at, $place . $line];
         }
 
         if (array_key_exists('call', $facts)) {
@@ -243,7 +262,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
             foreach ($facts['call'][2] as $callee => $arguments) {
                 foreach ($arguments as $parameter => $term) {
-                    $binds[] = [$scopeKey, $callee, $parameter, $term];
+                    $binds[] = [$scopeKey, $callee, $parameter, $term, $place . $facts['call'][3]];
                 }
             }
         }
@@ -257,13 +276,13 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     /**
      * @param Term $term
      */
-    private function flow(string $scopeKey, string $target, array $term, ?int $at): void
+    private function flow(string $scopeKey, string $target, array $term, ?int $at, string $place): void
     {
         $value = $this->evaluate($term, $scopeKey);
 
         if ($target === 'r') {
             $this->returns[$scopeKey] = [
-                $this->merged($this->returns[$scopeKey][0] ?? [], $value[0]),
+                $this->held($this->returns[$scopeKey][0] ?? [], $value[0], $place),
                 $this->merged($this->returns[$scopeKey][1] ?? [], $value[1]),
             ];
 
@@ -278,7 +297,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             foreach ($half === '*' ? self::LOCAL_SLOTS : [self::LOCAL_SLOTS[$half]] as $prefix) {
                 $slot = $scopeKey . '|' . $prefix . mb_substr($target, 2);
                 $this->values[$slot][$given] = [
-                    $this->merged($this->values[$slot][$given][0] ?? [], $value[0]),
+                    $this->held($this->values[$slot][$given][0] ?? [], $value[0], $place),
                     $this->merged($this->values[$slot][$given][1] ?? [], $value[1]),
                 ];
             }
@@ -286,7 +305,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             return;
         }
 
-        $this->heap[$target] = $this->merged($this->heap[$target] ?? [], $this->concrete($value, $scopeKey));
+        $this->heap[$target] = $this->held($this->heap[$target] ?? [], $this->concrete($value, $scopeKey), $place);
     }
 
     /**
@@ -297,7 +316,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      *
      * @param Term $term
      *
-     * @return array{array<string, true>, array<string, true>}
+     * @return array{Labels, array<string, true>}
      */
     private function evaluate(array $term, string $scopeKey): array
     {
@@ -308,7 +327,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             [$kind, $name] = $atom;
             [$atomLabels, $atomParameters] = match ($kind) {
                 's' => [$this->source($name), []],
-                'h' => [$this->heap[$name] ?? [], []],
+                'h' => [$this->read($this->heap[$name] ?? [], 'h', $name), []],
                 'c' => $this->callValue($name, $scopeKey),
                 default => $this->variable($scopeKey, self::LOCAL_SLOTS[$kind] . $name, $name, $atom[2] ?? null),
             };
@@ -321,7 +340,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * @return array<string, true> the candidate's label when its model's resolved cast encrypts the attribute
+     * @return Labels the candidate's label when its model's resolved cast encrypts the attribute
      */
     private function source(string $candidate): array
     {
@@ -330,10 +349,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         $label = sprintf('%s::$%s (read at %s)', $model, $attribute, $readAt);
 
         if (in_array($attribute, $this->castReader->encryptedAttributesOf($model), true)) {
-            return [$label => true];
+            return [$label => ['s', $readAt]];
         }
 
-        return $this->castReader->castMapUnreadable($model) ? [self::UNVERIFIABLE . $label => true] : [];
+        return $this->castReader->castMapUnreadable($model) ? [self::UNVERIFIABLE . $label => ['s', $readAt]] : [];
     }
 
     /**
@@ -341,16 +360,17 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      * offset; with no offset, every value it is ever given. A parameter's
      * own value is given at offset -1, before the body.
      *
-     * @return array{array<string, true>, array<string, true>}
+     * @return array{Labels, array<string, true>}
      */
     private function variable(string $scopeKey, string $slot, string $name, ?int $readAt): array
     {
         $labels = [];
         $parameters = [];
+        $key = $scopeKey . '|' . $slot;
 
-        foreach ($this->values[$scopeKey . '|' . $slot] ?? [] as $givenAt => [$givenLabels, $givenParameters]) {
+        foreach ($this->values[$key] ?? [] as $givenAt => [$givenLabels, $givenParameters]) {
             if (!$this->replaced($scopeKey, $name, $givenAt, $readAt)) {
-                $labels += $givenLabels;
+                $labels += $this->read($givenLabels, 'v', $key, $givenAt);
                 $parameters += $givenParameters;
             }
         }
@@ -383,7 +403,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * @return array{array<string, true>, array<string, true>}
+     * @return array{Labels, array<string, true>}
      */
     private function callValue(string $callId, string $scopeKey): array
     {
@@ -400,7 +420,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             }
 
             [$returned, $dependsOn] = $this->returns[$callee] ?? [[], []];
-            $labels += $returned;
+            $labels += $this->read($returned, 'r', $callee);
 
             foreach (array_keys($dependsOn) as $parameter) {
                 [$argumentLabels, $argumentParameters] = $this->evaluate($arguments[$parameter] ?? [], $scopeKey);
@@ -420,19 +440,53 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     }
 
     /**
-     * @param array{array<string, true>, array<string, true>} $value
+     * @param array{Labels, array<string, true>} $value
      *
-     * @return array<string, true>
+     * @return Labels
      */
     private function concrete(array $value, string $scopeKey): array
     {
         $labels = $value[0];
 
         foreach (array_keys($value[1]) as $parameter) {
-            $labels += $this->bound[$scopeKey . '|' . $parameter] ?? [];
+            $slot = $scopeKey . '|' . $parameter;
+            $labels += $this->read($this->bound[$slot] ?? [], 'b', $slot);
         }
 
         return $labels;
+    }
+
+    /**
+     * @param Held            $held
+     * @param 'v'|'h'|'r'|'b' $kind
+     *
+     * @return Labels every label the slot holds, read from it
+     */
+    private function read(array $held, string $kind, string $slot, int|string $givenAt = 0): array
+    {
+        if ($held === []) {
+            return [];
+        }
+
+        return array_fill_keys(array_keys($held), $kind === 'v' ? ['v', $slot, $givenAt] : [$kind, $slot]);
+    }
+
+    /**
+     * @param Held   $into
+     * @param Labels $from
+     *
+     * @return Held the labels new to the slot kept with the place that wrote them and the slot they were read from
+     */
+    private function held(array $into, array $from, string $place): array
+    {
+        foreach ($from as $label => $pointer) {
+            if (!array_key_exists($label, $into)) {
+                $into[$label] = [$pointer, $place];
+                $this->changed = true;
+            }
+        }
+
+        return $into;
     }
 
     /**
@@ -499,12 +553,21 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         if ($labels !== []) {
             ksort($labels);
+            $paths = [];
+
+            foreach ($labels as $label => $pointer) {
+                $path = $this->path($label, $pointer, basename($file) . ':' . $line);
+
+                if ($path !== null) {
+                    $paths[$path] = true;
+                }
+            }
 
             return RuleErrorBuilder::message(sprintf(
                 "Cache key passed to %s() derives from the encrypted attribute %s. Key the cache by the owning entity's id (war-room Principle 10): a digest of the credential is still keyed by it, lands in the cache store, and outlives a rotation.",
                 $method,
                 implode(', ', array_keys($labels)),
-            ))
+            ) . ($paths === [] ? '' : ' Path: ' . implode('; ', array_keys($paths)) . '.'))
                 ->identifier(self::IDENTIFIER)
                 ->file($file)
                 ->line($line)
@@ -527,5 +590,47 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             ->file($file)
             ->line($line)
             ->build();
+    }
+
+    /**
+     * The places a label passed from its read to the key at `$sink`, each
+     * slot's first writer read back to the read; null when it names no place
+     * between the two ends, which the message already gives.
+     *
+     * @param Pointer $pointer
+     */
+    private function path(string $label, array $pointer, string $sink): ?string
+    {
+        $places = [$sink];
+
+        while ($pointer[0] !== 's') {
+            [$pointer, $place] = match ($pointer[0]) {
+                'v' => $this->values[$pointer[1]][$pointer[2]][0][$label],
+                'h' => $this->heap[$pointer[1]][$label],
+                'r' => $this->returns[$pointer[1]][0][$label],
+                'b' => $this->bound[$pointer[1]][$label],
+            };
+
+            if ($place !== $places[count($places) - 1]) {
+                $places[] = $place;
+            }
+        }
+
+        if ($pointer[1] !== $places[count($places) - 1]) {
+            $places[] = $pointer[1];
+        }
+
+        if (count($places) < 3) {
+            return null;
+        }
+
+        $places = array_reverse($places);
+        $between = array_slice($places, 1, -1);
+
+        if (count($between) > self::PATH_CAP) {
+            $between = [...array_slice($between, 0, self::PATH_CAP / 2), '...', ...array_slice($between, -self::PATH_CAP / 2)];
+        }
+
+        return implode(' -> ', [$places[0], ...$between, $places[count($places) - 1]]);
     }
 }
