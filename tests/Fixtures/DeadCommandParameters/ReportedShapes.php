@@ -227,3 +227,63 @@ final class CallsAParentHelperAfterTheConstructor extends Command
         return [['force', null, 1, '']];
     }
 }
+
+abstract class ProtectedHelperParent extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $this->register();
+    }
+
+    protected function register(): void
+    {
+        $this->specifyParameters();
+    }
+}
+
+#[Signature('report:overrides-a-protected-helper')]
+final class OverridesTheProtectedHelper extends ProtectedHelperParent
+{
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+
+    protected function register(): void {}
+}
+
+abstract class GrandparentWithAPrivateHelper extends Command
+{
+    private function register(): void
+    {
+        $this->specifyParameters();
+    }
+}
+
+abstract class CallsAHelperItCannotSee extends GrandparentWithAPrivateHelper
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $this->register();
+    }
+}
+
+// The grandparent's private helper is not the caller's own, so the command's runs.
+#[Signature('report:overrides-a-grandparent-private-helper')]
+final class OverridesAGrandparentPrivateHelper extends CallsAHelperItCannotSee
+{
+    public function register(): void {}
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

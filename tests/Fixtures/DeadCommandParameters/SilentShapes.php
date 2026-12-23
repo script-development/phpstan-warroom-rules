@@ -416,3 +416,32 @@ final class AssignsTheSignatureAfterAConstructorInCapitals extends Command
         return [['force', null, 1, '']];
     }
 }
+
+abstract class PrivateHelperParent extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $this->register();
+    }
+
+    private function register(): void
+    {
+        $this->specifyParameters();
+    }
+}
+
+// The parent's call binds to its own private helper, not the command's.
+#[Signature('silent:shadows-a-private-helper')]
+final class ShadowsThePrivateHelper extends PrivateHelperParent
+{
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+
+    private function register(): void {}
+}

@@ -210,8 +210,10 @@ final class ForbidDeadCommandParametersRule implements Rule
     }
 
     /**
-     * A `$this` or `static::` call runs the command's method; a `self::` call
-     * runs the one the owner sees, even where the command overrides it.
+     * A `$this` or `static::` call runs the command's method, unless the owner
+     * declares a private one of that name: PHP binds the call to that; a
+     * `self::` call runs the one the owner sees, even where the command
+     * overrides it.
      *
      * @param list<string>        $onThis
      * @param list<string>        $onSelf
@@ -225,7 +227,11 @@ final class ForbidDeadCommandParametersRule implements Rule
         $targets = [];
 
         foreach ($onThis as $method) {
-            if ($command->hasNativeMethod($method)) {
+            $own = $owner->hasNativeMethod($method) ? $owner->getNativeMethod($method) : null;
+
+            if ($own !== null && $own->isPrivate() && $own->getDeclaringClass()->getName() === $owner->getName()) {
+                $targets[] = $own;
+            } elseif ($command->hasNativeMethod($method)) {
                 $targets[] = $command->getNativeMethod($method);
             }
         }
