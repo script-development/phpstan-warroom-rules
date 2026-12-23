@@ -181,3 +181,42 @@ final readonly class SealedKeys
         return new Envelope($sealed, 'sealed');
     }
 }
+
+interface Splitter
+{
+    /**
+     * @return list<string>
+     */
+    public function split(string $secret): array;
+
+    public function first(string $secret): ?string;
+}
+
+final readonly class ChosenKeys
+{
+    public function __construct(
+        private Repository $cache,
+        private Sealer $sealer,
+        private Splitter $splitter,
+    ) {}
+
+    public function keepsACleanFieldOfAnObjectChosenByStringsAnUnanalysedCallReturned(Vault $vault): mixed
+    {
+        return $this->cache->get($this->chosen($this->splitter->split($vault->api_key) === [])->name);
+    }
+
+    public function keepsACleanFieldOfAnObjectChosenByAStringFieldOfAnUnanalysedCallsObject(Vault $vault): mixed
+    {
+        return $this->cache->get($this->chosen($this->sealer->seal($vault->api_key)->digest === '')->name);
+    }
+
+    public function keepsACleanFieldOfAnObjectChosenByANullableStringAnUnanalysedCallReturned(Vault $vault): mixed
+    {
+        return $this->cache->get($this->chosen($this->splitter->first($vault->api_key) === null)->name);
+    }
+
+    private function chosen(bool $empty): Envelope
+    {
+        return $empty ? new Envelope($this->sealer->seal('none'), 'empty') : new Envelope($this->sealer->seal('some'), 'full');
+    }
+}

@@ -353,10 +353,15 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         foreach ($term as $atom) {
             [$kind, $name] = $atom;
-            [$atomLabels, $atomParameters] = isset($atom[2]) && is_array($atom[2]) ? ($kind === 'n' ? $this->built($name, $atom[2], $scopeKey) : $this->guarded($name, $atom[2], $scopeKey)) : match ($kind) {
+            [$atomLabels, $atomParameters] = isset($atom[2]) && is_array($atom[2]) ? match ($kind) {
+                'n' => $this->built($name, $atom[2], $scopeKey),
+                'f' => $this->objectless($this->guarded($name, $atom[2], $scopeKey)),
+                default => $this->guarded($name, $atom[2], $scopeKey),
+            } : match ($kind) {
                 's' => [$this->source($name), []],
                 'h' => [$this->read($this->heap[$name] ?? [], 'h', $name), []],
                 'c' => $this->callValue($name, $scopeKey),
+                'q' => $this->objectless($this->callValue($name, $scopeKey)),
                 default => $this->variable($scopeKey, self::LOCAL_SLOTS[$kind] . $name, $name, $atom[2] ?? null),
             };
 
@@ -476,6 +481,18 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         $mark = $this->unanalysed($this->calls[$scopeKey][$callId][1] ?? []) ? self::UNKNOWN : self::CLEARED;
 
         return [$this->marked($mark, $labels), $this->markedParameters($mark, $parameters)];
+    }
+
+    /**
+     * A value that can hold no object carries no UNKNOWN mark.
+     *
+     * @param array{Labels, array<string, true>} $value
+     *
+     * @return array{Labels, array<string, true>}
+     */
+    private function objectless(array $value): array
+    {
+        return [$this->cleared($value[0]), $this->markedParameters(self::CLEARED, $value[1])];
     }
 
     /**

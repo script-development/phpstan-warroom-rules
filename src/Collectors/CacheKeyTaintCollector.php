@@ -54,7 +54,9 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\UnionType;
 
+use function array_all;
 use function array_any;
 use function array_filter;
 use function array_map;
@@ -125,7 +127,7 @@ use function str_starts_with;
  * Every flow and every call also carries the line it is made on: the places
  * a report's path names.
  *
- * @phpstan-type Atom array{0: string, 1: string, 2?: int}|array{'g'|'n', string, Term}
+ * @phpstan-type Atom array{0: string, 1: string, 2?: int}|array{'f'|'g'|'n', string, Term}
  * @phpstan-type Term list<Atom>
  * @phpstan-type Facts array{
  *     scope: string,
@@ -880,7 +882,7 @@ final class CacheKeyTaintCollector implements Collector
             return [
                 ...($attribute === null ? [] : $this->sources($expr->var, $attribute, $expr, $scope)),
                 ...$this->heapAtoms($slots),
-                ...($slots === [] ? $this->term($expr->var, $scope) : [['g', implode(',', $slots), $this->term($expr->var, $scope)]]),
+                ...($slots === [] ? $this->term($expr->var, $scope) : [[$this->holdsNoObject($scope->getType($expr)) ? 'f' : 'g', implode(',', $slots), $this->term($expr->var, $scope)]]),
             ];
         }
 
@@ -931,7 +933,7 @@ final class CacheKeyTaintCollector implements Collector
             return [['n', $this->callId($expr), $this->union(array_map(static fn(Arg $argument): Expr => $argument->value, $expr->getArgs()), $scope)]];
         }
 
-        $term = [['c', $this->callId($expr)]];
+        $term = [[$this->holdsNoObject($scope->getType($expr)) ? 'q' : 'c', $this->callId($expr)]];
 
         if (!$expr instanceof MethodCall && !$expr instanceof NullsafeMethodCall) {
             return $term;
@@ -971,6 +973,23 @@ final class CacheKeyTaintCollector implements Collector
         }
 
         return $sources;
+    }
+
+    /**
+     * Whether a value of this type can hold no object: a scalar, null, or an
+     * array of such, on every member of a union.
+     */
+    private function holdsNoObject(Type $type): bool
+    {
+        if ($type instanceof UnionType) {
+            return array_all($type->getTypes(), fn(Type $member): bool => $this->holdsNoObject($member));
+        }
+
+        if (!$type->isObject()->no()) {
+            return false;
+        }
+
+        return $type->isIterable()->no() || ($type->isArray()->yes() && $this->holdsNoObject($type->getIterableValueType()));
     }
 
     private function isModel(Expr $receiver, Scope $scope): bool
