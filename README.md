@@ -594,6 +594,29 @@ The option judges inline comments only. `ignoreErrors` entries and baseline file
 
 `ConnectionTransactionReturnTypeExtension` is registered alongside the rules. It resolves the return type of `$connection->transaction(fn () => $foo)` to the closure's return type instead of `mixed`, enabling strict typing of transaction call sites. It is load-bearing on `illuminate/* ^12`, whose `ConnectionInterface::transaction()` is annotated `@return mixed`; Laravel 13 annotates the method generically and PHPStan infers the same type without it.
 
+## Dead-code detection (opt-in)
+
+`dead-code.neon` runs [shipmonk/dead-code-detector](https://github.com/shipmonk-rnd/dead-code-detector) with its Laravel, Eloquent and Blade providers on, and adds three usage providers for what those miss:
+
+- a policy method reached by a route's `->can('ability', $models)`. The policy is the one Laravel's `Gate` guesses from the first model: a class name, or a route parameter, read from the type of the action's parameter of that name;
+- a public property of a `ShouldBroadcast` event without `broadcastWith()`, which Laravel broadcasts as the payload;
+- a model method marked `#[Scope]`.
+
+`extension.neon` does not include it, so a consumer that doesn't include it sees no change. To use it, require the detector (the providers are tested against 1.6.1) and include both files in a config of its own:
+
+```bash
+composer require --dev shipmonk/dead-code-detector:1.6.1
+```
+
+```neon
+includes:
+    - phpstan.neon
+    - vendor/shipmonk/dead-code-detector/rules.neon
+    - vendor/script-development/phpstan-warroom-rules/dead-code.neon
+```
+
+Run it over the config's `paths`: the detector judges a member by every use in the project, and with paths given on the command line it reported nothing. With `phpstan/extension-installer`, requiring the detector also loads its `rules.neon` into every other analysis.
+
 ## Production dependencies
 
 The `illuminate/*` packages (`database`, `contracts`, `cache`, `filesystem`, `log`, `mail`) sit in `require`, not `require-dev`, on purpose. The rules and `ConnectionTransactionReturnTypeExtension` reflect against Illuminate contracts and classes (e.g. `Illuminate\Database\ConnectionInterface`, the cache/mail/queue facades the audit-scope rule reasons about) *at analysis time* — when a consumer runs PHPStan, this package's code resolves those symbols, so they are genuine analysis-time (runtime-for-the-extension) dependencies, not test-only tooling. Moving them to `require-dev` would omit them from a normal `composer require --dev` install and break consumers that analyse non-Laravel or partial trees where the Illuminate symbols are not otherwise present.

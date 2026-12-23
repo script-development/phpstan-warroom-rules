@@ -15,17 +15,23 @@ use ReflectionClass;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
+use ShipMonk\PHPStan\DeadCode\Provider\MemberUsageProvider;
 use SplFileInfo;
 use Throwable;
 
+use function array_filter;
+use function array_intersect;
 use function array_key_exists;
+use function basename;
+use function in_array;
 use function is_array;
 use function is_string;
 
 /**
  * Consumers include `extension.neon` and nothing else, so a class left out of
  * its `services:` list runs nowhere, and a rule test that constructs its rule
- * directly cannot see that.
+ * directly cannot see that. The dead-code usage providers are the exception:
+ * they load only from the opt-in `dead-code.neon`.
  *
  * A class under `src/` is a service when it is instantiable and implements one
  * of the interfaces in SERVICE_TAGS; it must then be registered under that
@@ -39,6 +45,10 @@ final class ExtensionRegistrationTest extends TestCase
 
     private const string EXTENSION = __DIR__ . '/../../extension.neon';
 
+    private const string DEAD_CODE = __DIR__ . '/../../dead-code.neon';
+
+    private const string USAGE_PROVIDER_TAG = 'shipmonk.deadCode.memberUsageProvider';
+
     private const string SOURCE = __DIR__ . '/../../src';
 
     /** @var array<class-string, string> */
@@ -46,6 +56,7 @@ final class ExtensionRegistrationTest extends TestCase
         Rule::class => 'phpstan.rules.rule',
         Collector::class => 'phpstan.collector',
         DynamicMethodReturnTypeExtension::class => 'phpstan.broker.dynamicMethodReturnTypeExtension',
+        MemberUsageProvider::class => self::USAGE_PROVIDER_TAG,
     ];
 
     /** @var list<class-string> */
@@ -63,8 +74,8 @@ final class ExtensionRegistrationTest extends TestCase
         $missing = array_values(array_diff($services, $registered));
         $extra = array_values(array_diff($registered, $services));
 
-        self::assertSame([], $missing, 'Not registered in extension.neon, so it runs nowhere: ' . implode(', ', $missing));
-        self::assertSame([], $extra, 'Registered in extension.neon but not a service class under src/: ' . implode(', ', $extra));
+        self::assertSame([], $missing, 'Not registered in extension.neon or dead-code.neon, so it runs nowhere: ' . implode(', ', $missing));
+        self::assertSame([], $extra, 'Registered in extension.neon or dead-code.neon but not a service class under src/: ' . implode(', ', $extra));
     }
 
     public function testEveryOtherClassUnderSrcIsANamedHelper(): void
@@ -99,6 +110,19 @@ final class ExtensionRegistrationTest extends TestCase
         }
 
         self::assertSame([], $wrong, 'Registered without the tag PHPStan runs it under: ' . implode('; ', $wrong));
+    }
+
+    public function testTheUsageProvidersLoadFromDeadCodeNeonAlone(): void
+    {
+        $providers = array_keys(array_filter(
+            $this->serviceClasses(),
+            static fn(array $tags): bool => in_array(self::USAGE_PROVIDER_TAG, $tags, true),
+        ));
+
+        self::assertNotEmpty($providers, 'No usage provider under src/, so the check measures nothing.');
+        self::assertSame($providers, array_keys($this->servicesOf(self::DEAD_CODE)), 'dead-code.neon registers the usage providers and nothing else.');
+        self::assertSame([], array_values(array_intersect($providers, array_keys($this->servicesOf(self::EXTENSION)))), 'extension.neon registers a usage provider, so every consumer would run it.');
+        self::assertArrayNotHasKey('includes', $this->load(self::EXTENSION), 'extension.neon includes another file, so a consumer gets more than its services.');
     }
 
     /**
@@ -162,23 +186,30 @@ final class ExtensionRegistrationTest extends TestCase
      */
     private function registeredServices(): array
     {
-        try {
-            $config = (new NeonAdapter([]))->load(self::EXTENSION);
-        } catch (Throwable $exception) {
-            self::fail('extension.neon failed to parse: ' . $exception->getMessage());
-        }
+        $registered = [...$this->servicesOf(self::EXTENSION), ...$this->servicesOf(self::DEAD_CODE)];
 
-        $definitions = $config['services'] ?? null;
+        ksort($registered);
 
-        self::assertIsArray($definitions, 'extension.neon parsed, but carries no services: section.');
-        self::assertNotEmpty($definitions, 'extension.neon parsed to no services.');
+        return $registered;
+    }
+
+    /**
+     * @return array<string, list<string>> registered class => its tags
+     */
+    private function servicesOf(string $file): array
+    {
+        $name = basename($file);
+        $definitions = $this->load($file)['services'] ?? null;
+
+        self::assertIsArray($definitions, "{$name} parsed, but carries no services: section.");
+        self::assertNotEmpty($definitions, "{$name} parsed to no services.");
 
         $registered = [];
 
         foreach ($definitions as $key => $definition) {
             $class = is_string($definition) ? $definition : ($definition['class'] ?? null);
 
-            self::assertIsString($class, "Service entry {$key} in extension.neon names no class.");
+            self::assertIsString($class, "Service entry {$key} in {$name} names no class.");
 
             $tags = is_array($definition) ? ($definition['tags'] ?? []) : [];
 
@@ -190,5 +221,17 @@ final class ExtensionRegistrationTest extends TestCase
         ksort($registered);
 
         return $registered;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function load(string $file): array
+    {
+        try {
+            return (new NeonAdapter([]))->load($file);
+        } catch (Throwable $exception) {
+            self::fail(basename($file) . ' failed to parse: ' . $exception->getMessage());
+        }
     }
 }

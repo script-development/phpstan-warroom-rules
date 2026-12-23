@@ -82,3 +82,8 @@ class Fillable {}
 class Guarded {}
 
 class Unguarded {}
+
+namespace Illuminate\Routing;
+
+// `DeadCode\RouteAbilityUsageProvider` names it; `illuminate/routing` is not a dependency either.
+class Route {}
