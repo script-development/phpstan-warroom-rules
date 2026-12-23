@@ -52,3 +52,21 @@ final class ArticleViewed
         public int $articleId,
     ) {}
 }
+
+abstract class ArticleEvent
+{
+    public function __construct(
+        public int $articleId,
+    ) {}
+}
+
+final class ArticleRestored extends ArticleEvent implements ShouldBroadcast
+{
+    /**
+     * @return list<string>
+     */
+    public function broadcastOn(): array
+    {
+        return [];
+    }
+}

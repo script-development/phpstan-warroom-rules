@@ -5,6 +5,7 @@ declare(strict_types = 1);
 use App\DeadCode\Tag;
 use App\Events\DeadCode\ArticleArchived;
 use App\Events\DeadCode\ArticlePublished;
+use App\Events\DeadCode\ArticleRestored;
 use App\Events\DeadCode\ArticleViewed;
 use App\Http\Controllers\DeadCode\ArticleController;
 use App\Http\Controllers\DeadCode\FeatureArticleController;
@@ -42,3 +43,5 @@ Route::post('articles/{article}/f', [ArticleController::class, 'missing'])->{$na
 new ArticlePublished(1, 'secret');
 new ArticleArchived(1, 'title');
 new ArticleViewed(1);
+new ArticleRestored(1);
+new class {};
