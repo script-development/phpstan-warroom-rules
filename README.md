@@ -527,7 +527,7 @@ The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` lea
 
 ### `ForbidArrayFillableModelRule` — where a declaration is reported, and `$guarded = ['*']`
 
-A declaration is reported once, on the class that makes it, at the class line: the model's own body, or a trait the model uses. A parent model in the app's code is reported at its own declaration, and its children are not reported again. A declaration inherited from a vendor class is never reported: Laravel's own `$fillable = []` and `$guarded = ['*']`, `Pivot`'s `$guarded = []`, and also a package's base model that declares one, which leaves a model extending it fillable from an array without a report.
+A declaration is reported once, on the class that makes it, at the class line: the model's own body, or a trait the model uses. A parent model in the app's code is reported at its own declaration, and its children are not reported again. A declaration inherited from a vendor class is never reported: Laravel's own `$fillable = []` and `$guarded = ['*']`, `Pivot`'s `$guarded = []`, and also a package's base model that declares one, which leaves a model extending it fillable from an array without a report. A trait used through another trait is not read either. Both are PWR-0045.
 
 Every declaration is reported whatever its value, `$guarded = ['*']` included, though on a model it repeats Laravel's totally-guarded default. On a pivot it does not: `Pivot` declares `$guarded = []`, so a pivot that redeclares `$guarded = ['*']` closes mass assignment. Silence that one in your own `phpstan.neon` on `forbidArrayFillableModel.massAssignmentDeclared` rather than removing the line.
 
