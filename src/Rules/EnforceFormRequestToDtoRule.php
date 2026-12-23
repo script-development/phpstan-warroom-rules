@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
 use Illuminate\Foundation\Http\FormRequest;
+use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
@@ -15,6 +16,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 use function in_array;
+use function preg_match;
 use function sprintf;
 
 /**
@@ -51,6 +53,8 @@ use function sprintf;
  *      which already accepts both). `toDtos()` is the ADR-0020 bulk-list
  *      convention (bulk-reorder requests convert to `list<…Data>`); the
  *      singular check alone false-positived on every such request.
+ *      A consumer adds its own names in `formRequestToDtoMethodNames`
+ *      (`toFilterDto` for a filter request); they never replace these two.
  *
  * Legitimately DTO-less requests (entreezuil precedent: `LoginRequest`,
  * whose auth flow calls `AuthManager::attempt()` directly) are suppressed
@@ -96,17 +100,36 @@ final class EnforceFormRequestToDtoRule implements Rule
      */
     private const array DTO_METHOD_NAMES = ['toDto', 'toDtos'];
 
+    private const string METHOD_NAME_PATTERN = '/\A[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*\z/';
+
+    /** @var list<string> */
+    private array $dtoMethodNames;
+
     /**
-     * @param list<string> $exemptClasses fully-qualified class names to skip
-     *                                    (exact-FQCN match); the class-keyed
-     *                                    alternative to `ignoreErrors`,
-     *                                    supplied only from consumer config
+     * @param list<string> $exemptClasses  fully-qualified class names to skip
+     *                                     (exact-FQCN match); the class-keyed
+     *                                     alternative to `ignoreErrors`,
+     *                                     supplied only from consumer config
+     * @param list<string> $dtoMethodNames method names accepted besides
+     *                                     `toDto` and `toDtos`; a malformed
+     *                                     entry throws
+     *
+     * @throws InvalidArgumentException
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
         private string $formRequestBaseClass = FormRequest::class,
         private array $exemptClasses = [],
-    ) {}
+        array $dtoMethodNames = [],
+    ) {
+        foreach ($dtoMethodNames as $name) {
+            if (preg_match(self::METHOD_NAME_PATTERN, $name) !== 1) {
+                throw new InvalidArgumentException(sprintf("formRequestToDtoMethodNames entry '%s' is not a method name (e.g. 'toFilterDto'). A malformed entry would accept no method, so it is refused rather than skipped.", $name));
+            }
+        }
+
+        $this->dtoMethodNames = [...self::DTO_METHOD_NAMES, ...$dtoMethodNames];
+    }
 
     public function getNodeType(): string
     {
@@ -131,7 +154,7 @@ final class EnforceFormRequestToDtoRule implements Rule
             return [];
         }
 
-        foreach (self::DTO_METHOD_NAMES as $method) {
+        foreach ($this->dtoMethodNames as $method) {
             if ($classReflection->hasNativeMethod($method)) {
                 return [];
             }

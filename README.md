@@ -130,7 +130,7 @@ parameters:
 
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching — a class named `ResourceData` in an unrelated namespace will not be matched. Compliant call shapes are `self::validateRelationsLoaded($model)`, `static::validateRelationsLoaded($model)`, and `$this->validateRelationsLoaded($model)` — the production base method is `protected static`, but the instance form is also accepted for compatibility with the source-of-truth Pest arch test's permissive matcher. Empty-array constants (`EAGER_LOAD_COUNT = []`) do not fire — they are no-ops.
 
-### `EnforceFormRequestToDtoRule` — configurable base class + exemptions
+### `EnforceFormRequestToDtoRule` — configurable base class, method names and exemptions
 
 The rule scopes to concrete classes extending `Illuminate\Foundation\Http\FormRequest` by default. To narrow the contract to a territory-local base FQCN, override the `formRequestBaseClass` parameter in `phpstan.neon`:
 
@@ -140,6 +140,16 @@ parameters:
 ```
 
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching. Abstract classes never fire — a per-territory abstract `BaseFormRequest` intermediate is exempt by shape, not by name. A `toDto()` or `toDtos()` declared on a parent class or provided by a trait satisfies the contract (mirroring the source-of-truth entreezuil Pest arch test's `method_exists()` matcher).
+
+A consumer whose requests hand over their DTO through a method of another name, such as a filter request's `toFilterDto()`, lists it in `formRequestToDtoMethodNames`. The names are added to `toDto()` and `toDtos()`, which always satisfy the contract, and they are compared as PHP compares method names, ignoring case. An entry that is not a method name, such as `'toFilterDto()'`, stops analysis. Default empty.
+
+```neon
+parameters:
+    formRequestToDtoMethodNames:
+        - toFilterDto
+```
+
+A consumer that registers the rule as its own service, rather than through `extension.neon`, passes the same list as the `dtoMethodNames` argument.
 
 Legitimately DTO-less requests (e.g. a `LoginRequest` whose auth flow calls `AuthManager::attempt()` directly, or read-only filter/query requests) are suppressed per territory in one of two consumer-config-driven ways — never by name inside the rule.
 
