@@ -250,7 +250,9 @@ final class ForbidUntimedHttpClientRule implements Rule
     /**
      * `send($method, $url, $options)` merges its options into the same request
      * options as `withOptions()`. The other send verbs take no options, so a
-     * dynamic verb's are read only when its name may be `send`.
+     * dynamic verb's are read only when its name may be `send`. A name that may
+     * also be another verb (`'get'|'send'`) passes on a timeout in its options:
+     * reporting it would flag a call that may be timed (ADR-0021).
      */
     private function sendOptionsMayCarryTimeout(MethodCall|StaticCall $send, Scope $scope): bool
     {
