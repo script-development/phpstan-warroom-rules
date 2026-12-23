@@ -127,4 +127,20 @@ final class Pwr0050SpreadCleanWrites
     {
         User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
     }
+
+    /**
+     * @param array<'amount'|'column', array{password: string}> $named
+     */
+    public function variableNamedSpreadThatCannotNameThePayloadSlot(array $named): void
+    {
+        User::query()->where('id', 1)->increment(...$named);
+    }
+
+    /**
+     * @param array{string, ...<class-string, array{password: string}>} $arguments
+     */
+    public function unsealedNamedTailThatCannotNameThePayloadSlot(array $arguments): void
+    {
+        User::query()->where('id', 1)->increment(...$arguments);
+    }
 }

@@ -841,6 +841,12 @@ final class ForbidCredentialCastBypassRule implements Rule
             }
 
             if (!$type->isConstantArray()->yes()) {
+                // String keys bind by name, so a spread with no integer key
+                // fills no position.
+                if ($type->getIterableKeyType()->isInteger()->no()) {
+                    continue;
+                }
+
                 $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
 
                 if ($reach !== []) {
@@ -911,8 +917,8 @@ final class ForbidCredentialCastBypassRule implements Rule
 
     /**
      * The values of `$shape`'s integer-keyed elements in element order, and the
-     * value type of an unsealed shape's tail, which may hold any number of
-     * further elements.
+     * value type of an unsealed shape's integer-keyed tail, which may hold any
+     * number of further elements.
      *
      * @return array{0: list<Type>, 1: ?Type}
      */
@@ -929,7 +935,7 @@ final class ForbidCredentialCastBypassRule implements Rule
 
         $unsealed = $shape->isUnsealed()->yes() ? $shape->getUnsealedTypes() : null;
 
-        return [$values, $unsealed === null ? null : $unsealed[1]];
+        return [$values, $unsealed === null || $unsealed[0]->isInteger()->no() ? null : $unsealed[1]];
     }
 
     /**

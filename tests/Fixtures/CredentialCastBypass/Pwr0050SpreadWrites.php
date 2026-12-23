@@ -196,4 +196,20 @@ final class Pwr0050SpreadWrites
 
         User::query()->where('id', 1)->increment(...$head, ...$arguments);
     }
+
+    /**
+     * @param array<int|'amount'|'column', array{password: string}> $arguments
+     */
+    public function variableSpreadOfIntegerOrNonPayloadKeys(array $arguments): void
+    {
+        User::query()->where('id', 1)->increment('votes', 1, ...$arguments);
+    }
+
+    /**
+     * @param array<'amount'|'column', int|string> $named
+     */
+    public function namedPayloadAfterANamedSpread(array $named): void
+    {
+        User::query()->where('id', 1)->increment(...$named, extra: ['password' => 'plaintext']);
+    }
 }
