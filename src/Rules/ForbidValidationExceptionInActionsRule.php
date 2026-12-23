@@ -12,12 +12,14 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeUtils;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function in_array;
@@ -80,12 +82,21 @@ final class ForbidValidationExceptionInActionsRule implements Rule
     private function raisesValidationException(Expr $node, Scope $scope): bool
     {
         if ($node instanceof Throw_) {
-            // A created one is reported where it is created.
-            return !$this->createsValidationException($node->expr, $scope)
+            // A created one is reported where it is created, also inside an
+            // assignment or a ternary in the operand.
+            return !$this->operandCreatesValidationException($node->expr, $scope)
                 && $this->isValidationException($scope->getType($node->expr));
         }
 
         return $this->createsValidationException($node, $scope);
+    }
+
+    private function operandCreatesValidationException(Expr $operand, Scope $scope): bool
+    {
+        return (new NodeFinder)->findFirst(
+            $operand,
+            fn(Node $inner): bool => $inner instanceof Expr && $this->createsValidationException($inner, $scope),
+        ) !== null;
     }
 
     private function createsValidationException(Expr $expr, Scope $scope): bool
@@ -102,9 +113,21 @@ final class ForbidValidationExceptionInActionsRule implements Rule
             && $this->isValidationException(new ObjectType($scope->resolveName($expr->class)));
     }
 
+    /**
+     * By union member, not `maybe()`: a union holding a ValidationException
+     * counts, and a broader type such as `Exception` does not.
+     */
     private function isValidationException(Type $type): bool
     {
-        return (new ObjectType(self::VALIDATION_EXCEPTION))->isSuperTypeOf($type)->yes();
+        $validationException = new ObjectType(self::VALIDATION_EXCEPTION);
+
+        foreach (TypeUtils::flattenTypes($type) as $member) {
+            if ($validationException->isSuperTypeOf($member)->yes()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function buildError(Expr $node): IdentifierRuleError

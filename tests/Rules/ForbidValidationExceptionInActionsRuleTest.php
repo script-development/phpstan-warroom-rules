@@ -60,6 +60,21 @@ final class ForbidValidationExceptionInActionsRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testFlagsAThrownAssignmentOnce(): void
+    {
+        $this->analyse([self::FIXTURES . 'ThrowsAnAssignment.php'], [
+            [self::MESSAGE, 16],
+            [self::MESSAGE, 21],
+        ]);
+    }
+
+    public function testFlagsAUnionWithAValidationExceptionMember(): void
+    {
+        $this->analyse([self::FIXTURES . 'ThrowsAUnion.php'], [
+            [self::MESSAGE, 15],
+        ]);
+    }
+
     public function testIgnoresADomainExceptionAndUnresolvedCalls(): void
     {
         $this->analyse([self::FIXTURES . 'CompliantDomainException.php'], []);
