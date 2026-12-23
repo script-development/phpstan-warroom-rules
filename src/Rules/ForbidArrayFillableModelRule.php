@@ -35,8 +35,8 @@ use function sprintf;
  *
  * Attributes are matched by their resolved class name, case-folded, so an
  * aliased import counts and an attribute of another namespace that is also
- * called `Fillable` does not. Laravel 12 has none of the three attributes; the
- * names are compared as strings and the property checks run on both majors.
+ * called `Fillable` does not. The names are compared as strings: Laravel 12
+ * has none of the three classes.
  *
  * A declaration is reported on the model whose class makes it, at the class
  * line: in its own body, or through a trait it uses (Laravel reads the
