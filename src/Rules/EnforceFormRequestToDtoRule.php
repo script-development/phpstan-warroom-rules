@@ -53,8 +53,6 @@ use function sprintf;
  *      which already accepts both). `toDtos()` is the ADR-0020 bulk-list
  *      convention (bulk-reorder requests convert to `list<…Data>`); the
  *      singular check alone false-positived on every such request.
- *      A consumer adds its own names in `formRequestToDtoMethodNames`
- *      (`toFilterDto` for a filter request); they never replace these two.
  *
  * Legitimately DTO-less requests (entreezuil precedent: `LoginRequest`,
  * whose auth flow calls `AuthManager::attempt()` directly) are suppressed
@@ -111,8 +109,7 @@ final class EnforceFormRequestToDtoRule implements Rule
      *                                     alternative to `ignoreErrors`,
      *                                     supplied only from consumer config
      * @param list<string> $dtoMethodNames method names accepted besides
-     *                                     `toDto` and `toDtos`; a malformed
-     *                                     entry throws
+     *                                     `toDto` and `toDtos`
      *
      * @throws InvalidArgumentException
      */

@@ -9,9 +9,6 @@ use PHPStan\Testing\RuleTestCase;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceFormRequestToDtoRule;
 
 /**
- * The consumer path: `formRequestToDtoMethodNames` set in a `phpstan.neon` that
- * includes the shipped `extension.neon` reaches the rule.
- *
  * @extends RuleTestCase<EnforceFormRequestToDtoRule>
  */
 final class EnforceFormRequestToDtoRuleConfiguredTest extends RuleTestCase
