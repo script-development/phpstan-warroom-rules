@@ -205,7 +205,7 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithUnionLogger.php'],
             [
-                [self::EXPECTED_MESSAGE, 21],
+                [self::EXPECTED_MESSAGE, 22],
             ],
         );
     }
@@ -216,6 +216,16 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithIntersectionLogger.php'],
             [
                 [self::EXPECTED_MESSAGE, 25],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInADnfTypeIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithDnfLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 21],
             ],
         );
     }

@@ -14,6 +14,7 @@ final readonly class WidenUpdateWithUnionLogger
     public function __construct(
         private ConnectionInterface $connection,
         private AiOutboundLogger|WidgetAuditLogger|null $logger,
+        private string $channel,
     ) {}
 
     public function execute(Widget $model): void
