@@ -47,7 +47,7 @@ final class ForbidAbortHelperRule implements Rule
 
         $functionName = $node->name->toString();
 
-        if (!in_array($functionName, self::FORBIDDEN_FUNCTIONS, true)) {
+        if (!in_array($node->name->toLowerString(), self::FORBIDDEN_FUNCTIONS, true)) {
             return [];
         }
 
