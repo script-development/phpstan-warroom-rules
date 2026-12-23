@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidPreviousExceptionChainRule` — new rule, identifier `forbidPreviousExceptionChain.chained`. In a class whose own docblock carries `@no-previous-chain`, a Throwable constructed with a `$previous` that can be anything other than `null` is reported, thrown or not, and so is a `parent::__construct()` that passes one: `report()` serialises every `getPrevious()` message, and a client exception's message carries part of the response body. `$previous` is bound through the constructor's signature, not read as the third argument. It replaces emmie's `NoPreviousChainTest`; lokalekeuze's walks a marked class's parents as well, which this rule does not. Measured 2026-12-23 with a plant: 0 errors in emmie (19 marked classes), kendo (none) and lokalekeuze (14). **Versioning: a new rule — 0.x minor; reports nothing in any of the three today.**
+
 ### Changed
 
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.

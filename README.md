@@ -63,6 +63,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | No `// ... existing code ...` comment and no body that only throws "not implemented". |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
+| `ForbidPreviousExceptionChainRule` | `forbidPreviousExceptionChain.chained` | A class marked `@no-previous-chain` constructs no exception with a `$previous` Throwable. |
 
 ### Rule details
 
@@ -94,6 +95,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | Function, method and closure bodies | Error on a comment of at most eight words that marks elided code (`// ... existing code ...`, `// rest of the method unchanged`, `// your logic goes here`), and on a body whose only statement throws a new exception whose literal message says it is not written yet (`Not implemented`, `TODO: …`, `stub`) or, with no message, whose class name contains `NotImplemented`. See below. |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
+| `ForbidPreviousExceptionChainRule` | `forbidPreviousExceptionChain.chained` | `new` of a Throwable, and `parent::__construct()` in a Throwable, inside a class whose own docblock carries `@no-previous-chain` | Error when the argument bound to the constructor's `$previous` parameter can be anything other than `null`: Laravel's `report()` serialises every `getPrevious()` message, and a client exception's message carries part of the response body. See below. |
 
 ### `EnforceActionTransactionsRule` — write-method list
 
@@ -522,6 +524,18 @@ The receiver is matched by type: `Pest\Expectation` declares `$not` as `Pest\Exp
 The fix is one negation per value: `->not->toContain(a)->not->toContain(b)`. A value that was only an explanation goes in a message instead, such as `expect(str_contains($text, $secret))->toBeFalse('the secret never reaches the log')`.
 
 The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` leaves `tests/` out can run a second analysis over `tests/` that loads only this rule.
+
+### `ForbidPreviousExceptionChainRule` — the marker and what it reads
+
+Put `@no-previous-chain` in the docblock of a class that wraps an API returning personal data, and of an exception class whose factory builds the failure for one. Inside that class, every construction of a Throwable is read, thrown or not, so `return new self('…', 0, $e)` in a factory counts, and so does a `parent::__construct()` call. `$previous` is found by the constructor's own signature, so a positional or named argument reaches it wherever the parameter sits, and a third argument that is not `$previous` is not mistaken for it. `previous: null` and a literal `null` pass.
+
+What it does not see:
+
+- A class's own code only: a class whose marker sits on an ancestor, or a parent constructor that chains on the marked class's behalf, is not read. lokalekeuze's `NoPreviousChainTest` walks those parents, and stays the check for them.
+- A Throwable parameter under another name than `$previous`.
+- An argument list spread from an array (`new FooException(...$arguments)`).
+
+The fix is to log what is safe to keep and construct the exception without `$previous`.
 
 ### Action namespace assumption
 
