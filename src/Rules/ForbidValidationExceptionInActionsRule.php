@@ -33,9 +33,6 @@ use function in_array;
  * Doctrine source: war-room §Architectural Principles — Explicit over implicit
  * (#1) + Form Request → DTO → Action pipeline (#3).
  *
- * The third of three: `ForbidAbortHelperRule` bans the `abort()` helpers and
- * `ForbidHttpExceptionInActionsRule` the Symfony `HttpException` family.
- *
  * Reported, each once, wherever it stands in an Action (closures included):
  *
  *   - `new ValidationException(...)`, thrown or not;
@@ -51,9 +48,6 @@ use function in_array;
  * the Action calls that throws it, and the framework's own `validate()` calls,
  * are not reported. A static call whose class or method name is an
  * expression (`$class::withMessages()`) is not resolved either.
- *
- * Suppression: standard PHPStan inline-ignore mechanism on the rule's
- * identifier `forbidValidationExceptionInActions.validationExceptionInAction`.
  *
  * @implements Rule<Expr>
  */
