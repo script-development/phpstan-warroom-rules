@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
 use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -59,6 +60,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
     {
         // The persist sink fires ONLY when its signature is configured.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['App\Support\InvoiceLog::recordError'],
         );
 
@@ -82,6 +84,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
     public function testFlagsAFacadeSinkOnTheServiceInjectedInItsPlace(): void
     {
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['Illuminate\Support\Facades\Response::make'],
         );
 
@@ -94,6 +97,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
     public function testIgnoresAFacadeSinkMethodOnAnUnrelatedReceiver(): void
     {
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['Illuminate\Support\Facades\Response::make'],
         );
 
@@ -152,6 +156,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         // logger/report exclusion short-circuits first — server-side logging is
         // never criminalized. Gives the mandatory exclusion real teeth.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['Psr\Log\LoggerInterface::error'],
         );
 
@@ -167,6 +172,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         // must still hold `Log::error($e->getMessage())` silent. Gives the
         // static-call branch of the exclusion real teeth.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['Illuminate\Support\Facades\Log::error'],
         );
 
@@ -182,6 +188,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         // helper's return type IS LoggerInterface, so it would match the sink)
         // must still be held silent by the logger()-helper exclusion branch.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['Psr\Log\LoggerInterface::error'],
         );
 
@@ -227,6 +234,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         // arch-test-pinned app-authored) needed a config-level exemption, not a
         // per-call-site annotation. Type-aware: subtypes inherit the allowance.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             [],
             ['App\Exceptions\DependentModelRelationException'],
         );
@@ -242,6 +250,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         // The allowlist covers the MESSAGE only — the Throwable stringifies
         // with class, file, and trace regardless of message discipline.
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             [],
             ['App\Exceptions\DependentModelRelationException'],
         );
@@ -283,12 +292,29 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
             "rawExceptionMessageSinks entry '" . $signature . "' is not a `FQCN::method` signature",
         );
 
-        new ForbidRawExceptionMessageInResponseRule(['App\Support\InvoiceLog::recordError', $signature]);
+        new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['App\Support\InvoiceLog::recordError', $signature]);
+    }
+
+    public function testASinkOnAClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("rawExceptionMessageSinks entry 'App\\Absent\\InvoiceLog::recordError' names no class.");
+
+        new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['App\Support\InvoiceLog::recordError', 'App\Absent\InvoiceLog::recordError']);
+    }
+
+    public function testTheBuiltInSinkIsNotCheckedForItsClass(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->assertInstanceOf(ForbidRawExceptionMessageInResponseRule::class, new ForbidRawExceptionMessageInResponseRule($reflectionProvider));
     }
 
     public function testASinkWithALeadingBackslashStillArms(): void
     {
         $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(
+            $this->createReflectionProvider(),
             ['\App\Support\InvoiceLog::recordError'],
         );
 
@@ -310,7 +336,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
     #[DataProvider('staticSinkSpellings')]
     public function testAConfiguredSinkArmsTheStaticCallForm(string $signature): void
     {
-        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule([$signature]);
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), [$signature]);
 
         $this->analyse(
             [self::STUBS, __DIR__ . '/../Fixtures/RawExceptionMessageInResponse/PersistSinkStaticGetMessage.php'],
@@ -323,7 +349,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage("e.g. 'App\\Support\\InvoiceLog::recordError'");
 
-        new ForbidRawExceptionMessageInResponseRule(['App\Support\InvoiceLog:recordError']);
+        new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['App\Support\InvoiceLog:recordError']);
     }
 
     public function testRuleResolvesFromExtensionNeonAndFiresOnDefaultSink(): void
@@ -378,7 +404,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
      */
     public function testALoggerCallIsExcludedRegardlessOfCase(): void
     {
-        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['Illuminate\Support\Facades\Log::ERROR']);
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['Illuminate\Support\Facades\Log::ERROR']);
 
         $this->analyse(
             [
@@ -397,7 +423,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
      */
     public function testAConfiguredSinkMethodIsMatchedRegardlessOfCase(): void
     {
-        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['App\Support\InvoiceLog::RECORDERROR']);
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['App\Support\InvoiceLog::RECORDERROR']);
 
         $this->analyse(
             [
@@ -412,6 +438,6 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
 
     protected function getRule(): Rule
     {
-        return $this->ruleOverride ?? new ForbidRawExceptionMessageInResponseRule;
+        return $this->ruleOverride ?? new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider());
     }
 }

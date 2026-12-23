@@ -407,6 +407,8 @@ parameters:
         - 'App\Actions\Invoice\MarkInvoiceFailed::execute'
 ```
 
+An entry that is not a `FQCN::method` signature, or whose class does not exist, stops analysis. The built-in sink is not checked, so a tree without `laravel/mcp` runs as before.
+
 A signature matches BOTH call forms — a static call whose resolved class equals the FQCN, and an instance call whose receiver is a subtype of the FQCN — so an injected persist sink is caught without a rule change. A sink naming a Laravel facade (`Illuminate\Support\Facades\Response::make`) also matches the facade's service injected in its place (`$this->responseFactory->make(...)`).
 
 **Server-side logging is never flagged** — `Log::`, `logger()->`, PSR `LoggerInterface` log-level calls, and `report()` are the remediation. Log the raw message; return a stable, app-authored message to the client:
