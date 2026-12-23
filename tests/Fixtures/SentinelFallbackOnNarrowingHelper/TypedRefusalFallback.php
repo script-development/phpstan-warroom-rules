@@ -38,11 +38,28 @@ final class TypedRefusalFallback
         return $read($leaf);
     }
 
+    public function assignedInARefusingReader(mixed $leaf): false|int|null
+    {
+        $read = $this->reader->number($leaf) ?? false;
+
+        return $read;
+    }
+
+    public function nestedInARefusingReader(mixed $leaf): false|int|null
+    {
+        return $this->refuse($this->reader->number($leaf) ?? false);
+    }
+
     public function readerThatNeverAnswersFalse(mixed $leaf): ?string
     {
         $flag = $this->reader->number($leaf) ?? false;
 
         return $flag === false ? null : 'read';
+    }
+
+    private function refuse(false|int|null $read): false|int|null
+    {
+        return $read;
     }
 }
 

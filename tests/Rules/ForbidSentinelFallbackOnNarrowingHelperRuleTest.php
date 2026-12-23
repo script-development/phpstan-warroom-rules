@@ -138,7 +138,9 @@ final class ForbidSentinelFallbackOnNarrowingHelperRuleTest extends RuleTestCase
                 [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 28],
                 [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 36],
                 [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 43],
-                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 49],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 50],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 55],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 66],
             ],
         );
     }

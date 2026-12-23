@@ -242,6 +242,9 @@ services:
             credentialCastTableModels: %credentialCastTableModels%
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\NodeVisitor\ReturnedExpressionVisitor
+        tags: [phpstan.parser.richParserNodeVisitor]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSentinelFallbackOnNarrowingHelperRule
         arguments:
             narrowingHelperNamespacePrefixes: %narrowingHelperNamespacePrefixes%

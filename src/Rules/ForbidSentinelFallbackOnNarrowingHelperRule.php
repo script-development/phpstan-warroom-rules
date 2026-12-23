@@ -31,6 +31,7 @@ use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
+use ScriptDevelopment\PhpstanWarroomRules\NodeVisitor\ReturnedExpressionVisitor;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function mb_strtolower;
@@ -198,7 +199,7 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
         // before any call reflection.
         $sentinel = $this->describeSentinel($fallback, $scope);
 
-        if ($sentinel === null || $this->isDeclaredRefusal($fallback, $scope)) {
+        if ($sentinel === null || $this->isDeclaredRefusal($node, $fallback, $scope)) {
             return [];
         }
 
@@ -265,15 +266,19 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
     }
 
     /**
-     * `false` from a function declared to return `false` but never `true`
-     * (`false|int|null`) is its typed refusal, not a plausible value. A closure
-     * returns to itself, so there the fallback is judged as anywhere else.
-     * Without a parent node, a `?? false` such a function does not return is
-     * let through too.
+     * `false` returned by a function declared to return `false` but never
+     * `true` (`false|int|null`) is its typed refusal, not a plausible value. Only
+     * a fallback that is the `return` statement's whole expression counts. A
+     * closure returns to itself, so there the fallback is judged as anywhere
+     * else.
      */
-    private function isDeclaredRefusal(Expr $fallback, Scope $scope): bool
+    private function isDeclaredRefusal(Expr $node, Expr $fallback, Scope $scope): bool
     {
-        if (!$scope->getType($fallback)->isFalse()->yes() || $scope->isInAnonymousFunction()) {
+        if (
+            $node->getAttribute(ReturnedExpressionVisitor::ATTRIBUTE) !== true
+            || !$scope->getType($fallback)->isFalse()->yes()
+            || $scope->isInAnonymousFunction()
+        ) {
             return false;
         }
 
