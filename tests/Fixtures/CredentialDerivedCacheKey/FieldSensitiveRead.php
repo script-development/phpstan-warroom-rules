@@ -220,3 +220,94 @@ final readonly class ChosenKeys
         return $empty ? new Envelope($this->sealer->seal('none'), 'empty') : new Envelope($this->sealer->seal('some'), 'full');
     }
 }
+
+final class Receipt
+{
+    public string $field = '';
+
+    public function __construct(
+        public string $secret,
+    ) {}
+}
+
+final class Voucher
+{
+    public string $field = '';
+}
+
+final class Tally
+{
+    public string $field = '';
+
+    public function __construct(
+        public string $secret,
+    ) {}
+}
+
+final class Roster
+{
+    public string $field = '';
+}
+
+final class Lookup
+{
+    public function __construct(
+        private string $secret,
+    ) {}
+
+    public function __get(string $name): string
+    {
+        return $this->secret;
+    }
+}
+
+final class Satchel
+{
+    public string $field = '';
+
+    public function __construct(string $secret, string $name)
+    {
+        $this->{$name} = $secret;
+    }
+}
+
+final readonly class UnionKeys
+{
+    public function __construct(
+        private Repository $cache,
+    ) {}
+
+    public function blank(Voucher $voucher, Tally $tally, Roster $roster, Satchel $satchel): void
+    {
+        $voucher->field = 'none';
+        $tally->field = 'none';
+        $roster->field = 'none';
+        $satchel->field = 'none';
+    }
+
+    public function leaksAFieldOfAUnionMemberWhoseSlotNoAnalysedCodeWrites(Vault $vault, bool $receipt): mixed
+    {
+        $entry = $receipt ? new Receipt($vault->api_key) : new Voucher;
+
+        return $this->cache->get($entry->field);
+    }
+
+    public function keepsAFieldOfAUnionWhoseMembersSlotsAreAllWritten(Vault $vault, bool $tally): mixed
+    {
+        $entry = $tally ? new Tally($vault->api_key) : new Roster;
+
+        return $this->cache->get($entry->field);
+    }
+
+    public function leaksAFieldOfAUnionMemberThatDeclaresNoSuchProperty(Vault $vault, bool $lookup): mixed
+    {
+        $entry = $lookup ? new Lookup($vault->api_key) : new Voucher;
+
+        return $this->cache->get($entry->field);
+    }
+
+    public function leaksAFieldAConstructorWroteThroughADynamicName(Vault $vault): mixed
+    {
+        return $this->cache->get(new Satchel($vault->api_key, 'field')->field);
+    }
+}

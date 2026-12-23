@@ -319,6 +319,9 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('get', $file, 164), 164],
             [self::message('get', $file, 140), 169],
             [self::message('get', $file, 152), 176],
+            [self::message('get', $file, 290), 292],
+            [self::message('get', $file, 304), 306],
+            [self::message('get', $file, 311, self::path($file, 311, 270, 311)), 311],
         ]);
     }
 

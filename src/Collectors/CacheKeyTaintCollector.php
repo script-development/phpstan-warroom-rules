@@ -461,6 +461,10 @@ final class CacheKeyTaintCollector implements Collector
                 return $this->assignment($target->var, [$whole, $whole, $whole, $whole], $scope);
             }
 
+            if ($target instanceof PropertyFetch && !$target->name instanceof Identifier) {
+                $slots = $this->everyPropertyKey($target->var, $scope);
+            }
+
             return array_map(static fn(string $slot): array => [$slot, $whole], $slots);
         }
 
@@ -887,7 +891,7 @@ final class CacheKeyTaintCollector implements Collector
             return [
                 ...($attribute === null ? [] : $this->sources($expr->var, $attribute, $expr, $scope)),
                 ...$this->heapAtoms($slots),
-                ...($slots === [] ? $this->term($expr->var, $scope) : [[$this->holdsNoObject($scope->getType($expr)) ? 'f' : 'g', implode(',', $slots), $this->term($expr->var, $scope)]]),
+                ...($slots === [] || !$this->declaredOnEvery($expr, $scope) ? $this->term($expr->var, $scope) : [[$this->holdsNoObject($scope->getType($expr)) ? 'f' : 'g', implode(',', $slots), $this->term($expr->var, $scope)]]),
             ];
         }
 
@@ -1031,6 +1035,36 @@ final class CacheKeyTaintCollector implements Collector
         foreach ($classes as $class) {
             if ($class->hasNativeProperty($name)) {
                 $keys[] = $prefix . $this->propertyOwner($class, $name) . '|' . $name;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Whether every class the receiver may be declares the read property, so
+     * the read is that property's and no magic or undeclared one.
+     */
+    private function declaredOnEvery(NullsafePropertyFetch|PropertyFetch $fetch, Scope $scope): bool
+    {
+        $name = $fetch->name instanceof Identifier ? $fetch->name->toString() : null;
+
+        return $name !== null && array_all($scope->getType($fetch->var)->getObjectClassReflections(), static fn(ClassReflection $class): bool => $class->hasNativeProperty($name));
+    }
+
+    /**
+     * Every property slot of the receiver's classes: where a write names its
+     * property dynamically.
+     *
+     * @return list<string>
+     */
+    private function everyPropertyKey(Expr $receiver, Scope $scope): array
+    {
+        $keys = [];
+
+        foreach ($scope->getType($receiver)->getObjectClassReflections() as $class) {
+            foreach ($class->getNativeReflection()->getProperties() as $property) {
+                $keys[] = 'p|' . $this->propertyOwner($class, $property->getName()) . '|' . $property->getName();
             }
         }
 

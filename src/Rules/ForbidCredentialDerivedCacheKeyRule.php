@@ -444,22 +444,22 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     private function guarded(string $slots, array $term, string $scopeKey): array
     {
         foreach (explode(',', $slots) as $slot) {
-            if (isset($this->written[$slot])) {
-                $held = $this->concrete($this->evaluate($term, $scopeKey), $scopeKey);
-                $kept = [];
-
-                foreach ($held as $label => $pointer) {
-                    if (str_starts_with($label, self::UNKNOWN)) {
-                        $kept[$label] = $pointer;
-                        $kept[mb_substr($label, 2)] = $held[mb_substr($label, 2)] ?? $pointer;
-                    }
-                }
-
-                return [$kept, []];
+            if (!isset($this->written[$slot])) {
+                return $this->evaluate($term, $scopeKey);
             }
         }
 
-        return $this->evaluate($term, $scopeKey);
+        $held = $this->concrete($this->evaluate($term, $scopeKey), $scopeKey);
+        $kept = [];
+
+        foreach ($held as $label => $pointer) {
+            if (str_starts_with($label, self::UNKNOWN)) {
+                $kept[$label] = $pointer;
+                $kept[mb_substr($label, 2)] = $held[mb_substr($label, 2)] ?? $pointer;
+            }
+        }
+
+        return [$kept, []];
     }
 
     /**
