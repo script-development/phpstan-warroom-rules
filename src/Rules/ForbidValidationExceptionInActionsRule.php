@@ -41,7 +41,7 @@ use function in_array;
  *   - `ValidationException::withMessages(...)`, thrown or not;
  *   - a `throw` of any other expression whose type is a `ValidationException`:
  *     a typed variable, a rethrow from a `catch`, a subclass's own named
- *     constructor.
+ *     constructor, a union with a `ValidationException` member.
  *
  * The class is matched by type, so an aliased import, a fully-qualified name
  * and a subclass all count.
