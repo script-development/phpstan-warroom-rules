@@ -154,19 +154,7 @@ final class EnforceActionTransactionsRule implements Rule
     private function isOnNonDatabaseReceiver(Expr $receiver, array $propertyTypes): bool
     {
         if ($receiver instanceof MethodCall && $receiver->name instanceof Identifier) {
-            $managerType = $this->propertyType($receiver->var, $propertyTypes);
-
-            if ($managerType === null) {
-                return false;
-            }
-
-            foreach (self::MANAGER_ACCESSOR_METHODS as $manager => $accessors) {
-                if (self::isSubtypeOf($managerType, $manager) && in_array($receiver->name->toLowerString(), $accessors, true)) {
-                    return true;
-                }
-            }
-
-            return false;
+            return $this->isAManagersStore($receiver->var, $receiver->name, $propertyTypes);
         }
 
         $type = $this->propertyType($receiver, $propertyTypes);
@@ -177,6 +165,26 @@ final class EnforceActionTransactionsRule implements Rule
 
         foreach (self::NON_DATABASE_TYPES as $nonDatabaseType) {
             if (self::isSubtypeOf($type, $nonDatabaseType)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, string> $propertyTypes
+     */
+    private function isAManagersStore(Expr $manager, Identifier $accessor, array $propertyTypes): bool
+    {
+        $managerType = $this->propertyType($manager, $propertyTypes);
+
+        if ($managerType === null) {
+            return false;
+        }
+
+        foreach (self::MANAGER_ACCESSOR_METHODS as $managerClass => $accessors) {
+            if (self::isSubtypeOf($managerType, $managerClass) && in_array($accessor->toLowerString(), $accessors, true)) {
                 return true;
             }
         }
