@@ -133,9 +133,9 @@ use function strcasecmp;
  *      argument" reading is correct for both. A bare
  *      `Illuminate\Database\Query\Builder` (what `DB::table('x')` yields)
  *      carries NO model in its type, so it is resolved by walking the fluent
- *      chain back to the `table('…')` call with a string-literal argument and
- *      looking that table name up in the configured
- *      `credentialCastTableModels` map. That map is EMPTY by default, so
+ *      chain back to the nearest `table('…')` or `from('…')` call with a
+ *      string-literal argument and looking that table name up in the
+ *      configured `credentialCastTableModels` map. That map is EMPTY by default, so
  *      `DB::table()` writes are silent until a consumer opts in — guessing a
  *      model from a table name by inflection would be exactly the
  *      false-positive source this rule cannot afford.
@@ -416,8 +416,15 @@ final class ForbidCredentialCastBypassRule implements Rule
         'decrementeachquietly',
     ];
 
-    /** The fluent-chain method whose string argument names the table. */
-    private const string TABLE_SETTING_METHOD = 'table';
+    /**
+     * Fluent-chain methods that set the write's target table. The nearest one
+     * walking back wins: `from()` replaces the table `table()` set. Those in
+     * the first list name it in their first argument; those in the second set
+     * a subquery or raw expression, which names no table to look up.
+     */
+    private const array TABLE_SETTING_METHODS = ['table', 'from'];
+
+    private const array UNNAMED_TABLE_SETTING_METHODS = ['fromsub', 'fromraw'];
 
     /**
      * The member name Eloquent reads casts from — the same string names the
@@ -692,22 +699,26 @@ final class ForbidCredentialCastBypassRule implements Rule
     }
 
     /**
-     * Walk the fluent chain back to the nearest `table('…')` call with a
-     * string-literal argument and look the table name up in the configured
-     * map. An unmapped table, a non-literal argument, or no `table()` call at
-     * all all yield null — the rule declines rather than guessing a model from
-     * a table name.
+     * Walk the fluent chain back to the nearest call that sets the table —
+     * `table('…')` or `from('…')` with a string-literal argument — and look the
+     * table name up in the configured map. An unmapped table, a non-literal
+     * argument, a `fromSub()` or `fromRaw()` nearer than either, or no such call
+     * at all yield null — the rule declines rather than guessing a model from a
+     * table name.
      */
     private function modelFromChainTable(Expr $receiver): ?string
     {
         $current = $receiver;
 
         while ($current instanceof MethodCall || $current instanceof StaticCall) {
-            if (
-                $current->name instanceof Identifier
-                && $current->name->toLowerString() === self::TABLE_SETTING_METHOD
-            ) {
+            $name = $current->name instanceof Identifier ? $current->name->toLowerString() : null;
+
+            if (in_array($name, self::TABLE_SETTING_METHODS, true)) {
                 return $this->mappedModelForTableArg($current);
+            }
+
+            if (in_array($name, self::UNNAMED_TABLE_SETTING_METHODS, true)) {
+                return null;
             }
 
             if ($current instanceof MethodCall) {

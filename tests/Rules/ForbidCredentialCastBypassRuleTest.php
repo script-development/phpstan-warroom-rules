@@ -349,6 +349,19 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testTheNearestTableSettingCallNamesTheTable(): void
+    {
+        $this->tableModelOverride = [
+            'users' => 'App\Models\CredentialCastBypass\User',
+            'articles' => 'App\Models\CredentialCastBypass\Article',
+        ];
+
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0035FromAfterTable.php'], [
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 18],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 23],
+        ]);
+    }
+
     // -------------------------------------------------------------- GREEN ---
 
     public function testModelPathAndNonCredentialWritesAreClean(): void
