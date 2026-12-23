@@ -84,3 +84,18 @@ final class BehindAnUpperCaseFromLayer extends UpperCaseFromLayer
 {
     public const array EAGER_LOAD = ['project'];
 }
+
+abstract class ClosureOnlyLayer extends ResourceData
+{
+    final public static function from(array $payload): static
+    {
+        $validate = static fn(object $model) => self::validateRelationsLoaded($model);
+
+        throw new LogicException('Fixture stub — never invoked.');
+    }
+}
+
+final class BehindAClosureOnlyLayer extends ClosureOnlyLayer
+{
+    public const array EAGER_LOAD = ['project'];
+}

@@ -96,6 +96,9 @@ final class ForbidRelationLoadInResourceDataRuleTest extends RuleTestCase
             [$this->message($class, 'load'), 34],
             [$this->message($class, 'load'), 35],
             [$this->message($class, 'loadMorph'), 40],
+            [$this->message($class, 'load'), 48],
+            [$this->message($class, 'Load'), 49],
+            [$this->message($class, 'loadCount'), 50],
         ];
     }
 

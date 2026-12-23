@@ -39,4 +39,15 @@ final class LoadsItself extends ResourceData
     {
         return fn() => $this->invoice->loadMorph('subject', []);
     }
+
+    /**
+     * @param 'refresh'|'loadCount' $either
+     */
+    public function dynamicNames(string $method, string $either): void
+    {
+        $this->invoice->{'load'}('client');
+        $this->invoice->{'Load'}('client');
+        $this->invoice->{$either}('lines');
+        $this->invoice->{$method}('client');
+    }
 }

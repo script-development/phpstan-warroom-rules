@@ -14,10 +14,13 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\TypeCombinator;
 
+use function array_map;
 use function in_array;
+use function mb_strtolower;
 use function sprintf;
 
 /**
@@ -40,7 +43,8 @@ use function sprintf;
  * is not an Eloquent model or collection does not.
  *
  * A nullsafe call (`?->load()`) is read through the `MethodCall` PHPStan
- * builds for it, so it is reported once.
+ * builds for it, so it is reported once. A dynamic name (`->{'load'}()`) is
+ * read through its constant string values; one with none is not read.
  *
  * @implements Rule<MethodCall>
  */
@@ -79,7 +83,9 @@ final class ForbidRelationLoadInResourceDataRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (!$node->name instanceof Identifier || !in_array($node->name->toLowerString(), self::LOAD_METHODS, true)) {
+        $method = self::loadMethod($node, $scope);
+
+        if ($method === null) {
             return [];
         }
 
@@ -103,12 +109,27 @@ final class ForbidRelationLoadInResourceDataRule implements Rule
                 '%s calls %s(): a ResourceData class reads the relations its caller loaded and never loads them itself, or a list runs its queries once per row (ADR-0009). '
                 . 'List the relation in EAGER_LOAD and load it where the models are fetched.',
                 $classReflection->getName(),
-                $node->name->toString(),
+                $method,
             ))
                 ->identifier('forbidRelationLoadInResourceData.loadsOwnRelation')
                 ->line($node->getStartLine())
                 ->build(),
         ];
+    }
+
+    private static function loadMethod(MethodCall $node, Scope $scope): ?string
+    {
+        $names = $node->name instanceof Identifier
+            ? [$node->name->toString()]
+            : array_map(static fn(ConstantStringType $name): string => $name->getValue(), $scope->getType($node->name)->getConstantStrings());
+
+        foreach ($names as $name) {
+            if (in_array(mb_strtolower($name), self::LOAD_METHODS, true)) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 
     private function extendsResourceDataBase(ClassReflection $classReflection): bool

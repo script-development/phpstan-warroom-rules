@@ -8,6 +8,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassConst;
@@ -193,7 +194,9 @@ final class ResourceDataValidatorCollector implements Collector
      * for a method-call or static-call to `validateRelationsLoaded`. Only the
      * call's *name* is checked — any receiver shape (`self::`, `static::`,
      * `$this->`, `parent::`, `Foo::`) suffices, mirroring the source-of-truth
-     * kendo arch test's permissive matcher.
+     * kendo arch test's permissive matcher. A call inside a closure, arrow
+     * function, nested function or anonymous class method is not read: the
+     * method may never run it.
      */
     private function callsValidator(Class_ $node, bool $finalFromOnly): bool
     {
@@ -250,7 +253,7 @@ final class ResourceDataValidatorCollector implements Collector
     private function walkNodes(array $nodes, callable $callback): void
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof Node) {
+            if (!$node instanceof Node || $node instanceof FunctionLike) {
                 continue;
             }
 
