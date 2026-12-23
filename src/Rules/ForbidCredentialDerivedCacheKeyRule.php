@@ -22,6 +22,7 @@ use function count;
 use function explode;
 use function implode;
 use function in_array;
+use function is_array;
 use function ksort;
 use function mb_substr;
 use function sort;
@@ -117,8 +118,8 @@ use function str_starts_with;
  * spreads again, or whose keys are not known, hands its whole value to every
  * parameter from its position on; and a value returned by a call that was
  * HANDED the credential — a provider response fetched with the API key —
- * carries the credential, so a key built from a field of that response
- * reports.
+ * carries the credential, so a key built from that response, or from a field
+ * of it that no analysed code writes, reports.
  *
  * A sink inside a helper that receives the credential as a parameter reports
  * once, at the helper's line, whichever caller handed it the credential.
@@ -182,6 +183,9 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
     private bool $changed = false;
 
+    /** @var array<string, true> property slots some analysed code writes */
+    private array $written = [];
+
     public function __construct(
         private ForbidCredentialCastBypassRule $castReader,
     ) {}
@@ -203,6 +207,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         $this->kills = [];
         $this->heap = [];
         $this->bound = [];
+        $this->written = [];
 
         $flows = [];
         $binds = [];
@@ -256,6 +261,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         foreach ($facts['flows'] ?? [] as [$target, $term, $at, $line]) {
             $flows[] = [$scopeKey, $target, $term, $at, $place . $line];
+
+            if (str_starts_with($target, 'p|')) {
+                $this->written[$target] = true;
+            }
         }
 
         if (array_key_exists('call', $facts)) {
@@ -326,7 +335,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
         foreach ($term as $atom) {
             [$kind, $name] = $atom;
-            [$atomLabels, $atomParameters] = match ($kind) {
+            [$atomLabels, $atomParameters] = isset($atom[2]) && is_array($atom[2]) ? $this->guarded($name, $atom[2], $scopeKey) : match ($kind) {
                 's' => [$this->source($name), []],
                 'h' => [$this->read($this->heap[$name] ?? [], 'h', $name), []],
                 'c' => $this->callValue($name, $scopeKey),
@@ -401,6 +410,22 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         }
 
         return false;
+    }
+
+    /**
+     * @param Term $term
+     *
+     * @return array{Labels, array<string, true>}
+     */
+    private function guarded(string $slots, array $term, string $scopeKey): array
+    {
+        foreach (explode(',', $slots) as $slot) {
+            if (isset($this->written[$slot])) {
+                return [[], []];
+            }
+        }
+
+        return $this->evaluate($term, $scopeKey);
     }
 
     /**

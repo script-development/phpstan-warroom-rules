@@ -306,6 +306,17 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAPropertyReadTakesOnlyItsFieldWhereAnalysedCodeWritesIt(): void
+    {
+        $file = 'FieldSensitiveRead.php';
+
+        $this->analyse([self::MODELS, self::FIXTURES . $file], [
+            [self::message('get', $file, 38, self::path($file, 38, 17, 78)), 78],
+            [self::message('get', $file, 38, self::path($file, 38, 17, 85)), 85],
+            [self::message('get', $file, 97), 97],
+        ]);
+    }
+
     /**
      * A model whose casts cannot be read may hold a credential in any
      * attribute, so a read of it that reaches a cache key reports under its

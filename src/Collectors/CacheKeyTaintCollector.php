@@ -62,6 +62,7 @@ use function array_slice;
 use function array_values;
 use function basename;
 use function count;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_int;
@@ -99,6 +100,11 @@ use function str_starts_with;
  *   - `c` — the value of a call, resolved by the rule from the call's own fact:
  *     the callee's return summary when the callee is analysed code, otherwise
  *     everything its receiver and arguments are computed from.
+ *   - `g` — the receiver of a declared property's read, with the read's heap
+ *     slots: the rule reads it only when no analysed code writes any of them,
+ *     as for an object an unanalysed call built. A written slot is the read's
+ *     whole value, so a clean field of an object built from the credential
+ *     stays clean.
  *
  * Everything else — operators, interpolation, casts, array literals, every
  * function — is the union of its children. A closure contributes nothing.
@@ -118,7 +124,7 @@ use function str_starts_with;
  * Every flow and every call also carries the line it is made on: the places
  * a report's path names.
  *
- * @phpstan-type Atom array{0: string, 1: string, 2?: int}
+ * @phpstan-type Atom array{0: string, 1: string, 2?: int}|array{'g', string, Term}
  * @phpstan-type Term list<Atom>
  * @phpstan-type Facts array{
  *     scope: string,
@@ -865,10 +871,12 @@ final class CacheKeyTaintCollector implements Collector
                 return $this->sources($expr->var, $attribute, $expr, $scope);
             }
 
+            $slots = $this->heapKeys($expr, $scope);
+
             return [
                 ...($attribute === null ? [] : $this->sources($expr->var, $attribute, $expr, $scope)),
-                ...$this->heapAtoms($this->heapKeys($expr, $scope)),
-                ...$this->term($expr->var, $scope),
+                ...$this->heapAtoms($slots),
+                ...($slots === [] ? $this->term($expr->var, $scope) : [['g', implode(',', $slots), $this->term($expr->var, $scope)]]),
             ];
         }
 
