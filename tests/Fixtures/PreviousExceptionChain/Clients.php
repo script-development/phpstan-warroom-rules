@@ -74,6 +74,14 @@ class MarkedClient
         return new NotAnException('failed', 0, $caught);
     }
 
+    /**
+     * @param array{string, int, Throwable} $arguments
+     */
+    public function spreadsItsArguments(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
     public function rethrows(Throwable $caught): never
     {
         throw $caught;
