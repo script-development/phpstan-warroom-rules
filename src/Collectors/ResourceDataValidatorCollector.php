@@ -18,6 +18,7 @@ use PHPStan\Collectors\Collector;
 use PHPStan\Node\InClassNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ResourceDataBaseClass;
 
 use function array_filter;
 use function in_array;
@@ -47,10 +48,14 @@ final class ResourceDataValidatorCollector implements Collector
     /** `from`, lower-case because the method name is matched folded. */
     private const string FACTORY_METHOD_NAME = 'from';
 
+    private string $resourceDataBaseClass;
+
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $resourceDataBaseClass = 'App\Http\Resources\ResourceData',
-    ) {}
+        ?string $resourceDataBaseClass = null,
+    ) {
+        $this->resourceDataBaseClass = ResourceDataBaseClass::resolve($reflectionProvider, $resourceDataBaseClass);
+    }
 
     public function getNodeType(): string
     {

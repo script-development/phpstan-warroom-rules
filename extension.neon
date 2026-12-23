@@ -15,15 +15,18 @@ parameters:
     # `phpstan.neon` if a territory ships the base under a different FQCN.
     # NOTE: single backslashes — NEON only unescapes `\\` inside DOUBLE quotes;
     # in single quotes (and unquoted) `\\` stays two literal characters, which
-    # decodes to a class name that matches nothing and silently no-ops the rule.
-    resourceDataBaseClass: 'App\Http\Resources\ResourceData'
+    # decodes to a class name that matches nothing and stops analysis.
+    # Left null, the rule takes that default and stays silent on a tree that
+    # lacks it; a class named here must exist.
+    resourceDataBaseClass: null
 
     # `EnforceFormRequestToDtoRule`: FQCN of the FormRequest base class.
     # Default matches the Laravel framework base every territory's requests
     # ultimately extend. Override per consumer `phpstan.neon` to narrow the
     # contract to a territory-local base FQCN. Single backslashes — see the
-    # NEON-quoting note above.
-    formRequestBaseClass: 'Illuminate\Foundation\Http\FormRequest'
+    # NEON-quoting note above. Left null, the rule takes that base and stays
+    # silent on a tree that lacks it; a class named here must exist.
+    formRequestBaseClass: null
 
     # `EnforceFormRequestToDtoRule`: list of fully-qualified class names to
     # exempt from the `toDto()` contract (exact-FQCN match). The class-keyed
@@ -132,8 +135,8 @@ parameters:
     narrowingHelperNullMeansAbsent: []
 
 parametersSchema:
-    resourceDataBaseClass: string()
-    formRequestBaseClass: string()
+    resourceDataBaseClass: schema(string(), nullable())
+    formRequestBaseClass: schema(string(), nullable())
     formRequestToDtoExemptClasses: listOf(string())
     formRequestToDtoMethodNames: listOf(string())
     controllerNamespacePrefixes: listOf(string())
