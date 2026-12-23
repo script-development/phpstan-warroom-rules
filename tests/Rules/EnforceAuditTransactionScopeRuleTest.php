@@ -302,6 +302,19 @@ final class EnforceAuditTransactionScopeRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Actions.php',
+            ],
+            [
+                [$this->message('App\Actions\CaseFolding\Names\LowerCaseFacadeInsideTransaction', 'cache', 'put'), 29],
+                [$this->message('App\Actions\CaseFolding\Names\LowerCaseContractInsideTransaction', 'repository', 'restoreLock'), 48],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new EnforceAuditTransactionScopeRule;
