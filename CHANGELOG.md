@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.
 - `release.yml`: the tag reaches `gh release create` through `env:` as `$TAG`, no longer as a `${{ }}` expression GitHub writes into the script, where a tag name with a backtick ran as a command in a step holding a write token. The changelog section is found by its literal `## [<version>]` heading, so the dots in a version no longer match any character. **Versioning:** none.
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
