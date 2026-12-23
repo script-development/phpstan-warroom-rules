@@ -30,8 +30,7 @@ use function sprintf;
  * the caught exception writes that body to the error log. The marker names
  * the classes that wrap an API returning personal data (NEN 7510 / AVG).
  *
- * Doctrine source: emmie PR #458 (`9a3d689ae5`), whose
- * `tests/Architecture/NoPreviousChainTest.php` this replaces.
+ * Doctrine source: NEN 7510 / AVG.
  *
  * Inside a marked class, two calls construct an exception: a `new` of a
  * Throwable, thrown or not (`new self(...)` in a factory included), and a
