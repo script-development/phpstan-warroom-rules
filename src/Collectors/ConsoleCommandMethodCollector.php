@@ -112,8 +112,8 @@ final readonly class ConsoleCommandMethodCollector implements Collector
     /**
      * `Command::__construct()` reads `$this->signature` when it runs, so a
      * signature assigned before the parent call counts; one assigned after it
-     * comes too late. Only top-level statements before the first `parent::`
-     * call are read.
+     * comes too late. Only top-level statements before `parent::__construct()`
+     * are read.
      *
      * @param array<Node\Stmt> $stmts
      */
@@ -126,7 +126,13 @@ final readonly class ConsoleCommandMethodCollector implements Collector
 
             $expr = $stmt->expr;
 
-            if ($expr instanceof StaticCall && $expr->class instanceof Name && $expr->class->toLowerString() === 'parent') {
+            if (
+                $expr instanceof StaticCall
+                && $expr->class instanceof Name
+                && $expr->class->toLowerString() === 'parent'
+                && $expr->name instanceof Identifier
+                && $expr->name->toLowerString() === '__construct'
+            ) {
                 return false;
             }
 

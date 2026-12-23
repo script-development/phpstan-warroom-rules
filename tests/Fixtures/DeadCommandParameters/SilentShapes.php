@@ -399,3 +399,20 @@ final class AssignsTheSignatureInCapitals extends Command
         return [['force', null, 1, '']];
     }
 }
+
+final class AssignsTheSignatureAfterAConstructorInCapitals extends Command
+{
+    public function __construct()
+    {
+        parent::__CONSTRUCT();
+        $this->signature = 'silent:assigns-signature-after-a-constructor-in-capitals';
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

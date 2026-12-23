@@ -191,3 +191,39 @@ final class AssignsTheSignatureFirst extends Command
         return [['force', null, 1, '']];
     }
 }
+
+final class AssignsTheSignatureAfterAParentHelper extends Command
+{
+    public function __construct()
+    {
+        parent::configure();
+        $this->signature = 'report:assigns-signature-after-a-parent-helper';
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+final class CallsAParentHelperAfterTheConstructor extends Command
+{
+    public function __construct()
+    {
+        $this->signature = 'report:calls-a-parent-helper-after-the-constructor';
+        parent::__construct();
+        parent::configure();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

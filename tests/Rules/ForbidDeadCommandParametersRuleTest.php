@@ -36,6 +36,8 @@ final class ForbidDeadCommandParametersRuleTest extends RuleTestCase
             [sprintf(self::MESSAGE, self::NAMESPACE . 'RegistersOnlyInAClosure', 'getOptions() is'), 135],
             [sprintf(self::MESSAGE, self::NAMESPACE . 'RegistersOnlyInAnAnonymousClass', 'getOptions() is'), 155],
             [sprintf(self::MESSAGE, self::NAMESPACE . 'AssignsTheSignatureFirst', 'getOptions() is'), 178],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'AssignsTheSignatureAfterAParentHelper', 'getOptions() is'), 195],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'CallsAParentHelperAfterTheConstructor', 'getOptions() is'), 213],
         ]);
     }
 
