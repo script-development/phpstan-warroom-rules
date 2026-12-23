@@ -91,7 +91,7 @@ Phase 2 expands the rule set: `EnforceAuditSnapshotOnRetryRule` (ADR-0001 §Snap
 
 | Job | Matrix | Runs |
 |---|---|---|
-| `check` | PHP `8.4`, `8.5` | audit + format + phpstan + coverage + coverage gate; mutation on the `8.4` leg only. Resolves `illuminate/*` to the **highest** satisfying release. |
+| `check` | PHP `8.4`, `8.5` | audit + format + phpstan + coverage + coverage gate; mutation on the `8.4` leg only. Installs the locked versions from `composer.lock`. |
 | `check-lowest-laravel` | PHP `8.4`, `8.5` × `illuminate/* ^12.0` | phpstan + tests only. |
 | `check-production-tree` | PHP `8.4`, `--no-dev` install | phpstan only, on the tree a consumer actually installs. |
 

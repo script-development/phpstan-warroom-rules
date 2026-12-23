@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - `EnforceResourceDataValidatorOptInRule` also demands `validateRelationsLoaded()` from a class that declares a non-empty `EAGER_LOAD`, not only `EAGER_LOAD_COUNT` / `EAGER_LOAD_SUM`: without the call, a relation the caller did not load is lazy-loaded once per row. Its message now names both outcomes, so a baseline entry holding the old message stops matching; none of emmie, kendo and lokalekeuze holds one. A base whose own final `from()` calls a private validator, as lokalekeuze's does, gets the report on its first subclass with a non-empty `EAGER_LOAD` and silences it in its own `phpstan.neon`. Measured as above: emmie 13 errors in 13 classes, kendo 0, lokalekeuze 0. A consumer puts its existing errors in its baseline. **Versioning: 0.x minor; fires on more code (consumer-impacting) in emmie.**
+- `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
 ## [0.14.0] — 2026-12-19
