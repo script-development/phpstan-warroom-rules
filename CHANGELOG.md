@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
+- `EnforceAuditSnapshotOnRetryRule` reaches two more places — **fires on more code (consumer-impacting).** It now examines `App\Audit` as well as `App\Actions`, and there an entity audit logger's own `transaction()` closures must begin with the same state reset. A class is also in scope when its constructor injects a class that itself injects an entity audit logger, one hop and no further, so an Action that hands its audit write to a seam owning the logger is examined again (#70). Measured at today's `development` heads with each consumer's own config: kendo 4 new errors, emmie 15, lokalekeuze 0, all through the hop; `App\Audit` added none in the three. **Versioning:** 0.x minor.
 
 ## [0.14.0] — 2026-12-19
 
