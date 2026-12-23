@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `formRequestToDtoMethodNames` parameter for `EnforceFormRequestToDtoRule` (the `dtoMethodNames` argument for a consumer that registers the rule itself): method names that satisfy the contract besides `toDto()` and `toDtos()`, such as a filter request's `toFilterDto()`. The names add to the two and never replace them, and they match as PHP matches method names, ignoring case. An entry that is not a method name stops analysis when the rule is built. Default empty, so a consumer that sets nothing sees no change: emmie, kendo and lokalekeuze report the same at today's heads. On tc-api, `toFilterDto` configured and the 32 `exemptClasses` entries for requests that define it and no `toDto()` removed: 0 reports from the rule, where the same copy without the option draws 32. **Versioning:** 0.x minor.
+
 ### Changed
 
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.
