@@ -32,6 +32,12 @@ parameters:
     # single backslashes — see the NEON-quoting note above.
     formRequestToDtoExemptClasses: []
 
+    # `EnforceFormRequestToDtoRule`: method names accepted besides `toDto()` and
+    # `toDtos()`, such as a filter request's `toFilterDto()`. Added to the two,
+    # never replacing them; compared as PHP compares method names, ignoring
+    # case. A malformed entry stops analysis. Default empty.
+    formRequestToDtoMethodNames: []
+
     # `ForbidEloquentMutationInControllersRule` + `EnforceCurrentUserAttributeRule`
     # + `ForbidResourceWrappedInJsonResponseRule`
     # + `ForbidInlineArrayJsonResponseInControllersRule`: namespace prefixes
@@ -121,6 +127,7 @@ parametersSchema:
     resourceDataBaseClass: string()
     formRequestBaseClass: string()
     formRequestToDtoExemptClasses: listOf(string())
+    formRequestToDtoMethodNames: listOf(string())
     controllerNamespacePrefixes: listOf(string())
     auditModelNamespacePrefixes: listOf(string())
     auditModelNameSuffixes: listOf(string())
@@ -186,6 +193,7 @@ services:
         arguments:
             formRequestBaseClass: %formRequestBaseClass%
             exemptClasses: %formRequestToDtoExemptClasses%
+            dtoMethodNames: %formRequestToDtoMethodNames%
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceCurrentUserAttributeRule
