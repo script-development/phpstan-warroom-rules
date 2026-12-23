@@ -11,6 +11,8 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
+use PHPStan\Type\TypeUtils;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -34,9 +36,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * inside Actions. The two together cover both ways of raising an HTTP-layer
  * error from the domain layer.
  *
- * Detection is type-aware: the thrown expression's resolved type must be a
- * subtype of `Symfony\Component\HttpKernel\Exception\HttpExceptionInterface`
- * (which every member of the `HttpException` family implements). This catches:
+ * Detection is type-aware: the thrown expression's resolved type, or one
+ * member of it when it is a union, must be a subtype of
+ * `Symfony\Component\HttpKernel\Exception\HttpExceptionInterface` (which
+ * every member of the `HttpException` family implements). This catches:
  *
  *   - subclass throws the import-checking arch test would miss
  *     (`throw new NotFoundHttpException(...)`),
@@ -81,13 +84,28 @@ final class ForbidHttpExceptionInActionsRule implements Rule
             return [];
         }
 
-        $thrownType = $scope->getType($node->expr);
-
-        if (!(new ObjectType(self::HTTP_EXCEPTION_INTERFACE))->isSuperTypeOf($thrownType)->yes()) {
+        if (!$this->isHttpException($scope->getType($node->expr))) {
             return [];
         }
 
         return [$this->buildError($node)];
+    }
+
+    /**
+     * By union member, not `maybe()`: a union holding an HTTP exception counts,
+     * and a broader type such as `Exception` does not.
+     */
+    private function isHttpException(Type $type): bool
+    {
+        $httpException = new ObjectType(self::HTTP_EXCEPTION_INTERFACE);
+
+        foreach (TypeUtils::flattenTypes($type) as $member) {
+            if ($httpException->isSuperTypeOf($member)->yes()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function buildError(Throw_ $node): IdentifierRuleError
