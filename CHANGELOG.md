@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `ci.yml` gains a `release-steps` job, counted by `ci-passed`: `bin/release-steps-check.sh` reads `release.yml`'s three shell steps out of the workflow and runs them on fixtures, so a pull request fails when the notes step picks a look-alike heading such as `[0x14x0]` or publishes empty notes, when the tag check passes a tag off the release commit, or when a tag holding a backtick or `$( )` runs a command. **Versioning:** none.
 - `ForbidHttpExceptionInActionsRule` reads a thrown union member by member, so `throw $e` typed `HttpException|DomainException` is reported; before, only a type wholly inside the HTTP exception family was. A broad rethrow of an `Exception` stays silent. Measured on 2026-12-23 at each consumer's `development` head: emmie, kendo and lokalekeuze 0 new errors each. **Versioning:** 0.x minor (fires on more code).
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.
 - `ci.yml` runs on every pull request, not only one based on `main`, so a pull request stacked on another branch gets `ci-passed` too; its mutation run still covers its own diff against its base. `push` still runs on `main` only. **Versioning:** none.
