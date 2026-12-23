@@ -1,0 +1,3 @@
+parameters:
+    resourceDataBaseClass: 'App\Absent\NonExistentResourceDataBase'
+    formRequestBaseClass: 'App\Absent\NonExistentFormRequestBase'

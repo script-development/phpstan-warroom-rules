@@ -23,6 +23,7 @@ use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function array_key_exists;
@@ -362,7 +363,7 @@ final class ForbidAdHocDateParsingRule implements Rule
             return [];
         }
 
-        if ($class !== self::DATE_FACADE && !$this->isDateTimeClass($class)) {
+        if (!ClassName::is($class, self::DATE_FACADE) && !$this->isDateTimeClass($class)) {
             return [];
         }
 
