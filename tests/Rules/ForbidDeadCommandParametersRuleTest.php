@@ -32,6 +32,10 @@ final class ForbidDeadCommandParametersRuleTest extends RuleTestCase
             [sprintf(self::MESSAGE, self::NAMESPACE . 'BothUnderSignatureProperty', 'getOptions() and getArguments() are'), 42],
             [sprintf(self::MESSAGE, self::NAMESPACE . 'RecursiveHelper', 'getOptions() is'), 63],
             [sprintf(self::MESSAGE, self::NAMESPACE . 'RegistersAnotherInstance', 'getOptions() is'), 87],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'OverridesTheStaticHelper', 'getOptions() is'), 120],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'RegistersOnlyInAClosure', 'getOptions() is'), 135],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'RegistersOnlyInAnAnonymousClass', 'getOptions() is'), 155],
+            [sprintf(self::MESSAGE, self::NAMESPACE . 'AssignsTheSignatureFirst', 'getOptions() is'), 178],
         ]);
     }
 

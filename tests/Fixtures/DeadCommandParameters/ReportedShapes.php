@@ -101,3 +101,93 @@ final class RegistersAnotherInstance extends Command
         return [['force', null, 1, '']];
     }
 }
+
+abstract class StaticHelperParent extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        static::prepare();
+    }
+
+    protected function prepare(): void
+    {
+        $this->specifyParameters();
+    }
+}
+
+// static:: runs the override, which registers nothing.
+#[Signature('report:overrides-static-helper')]
+final class OverridesTheStaticHelper extends StaticHelperParent
+{
+    protected function prepare(): void {}
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+// A closure the constructor never calls registers nothing.
+#[Signature('report:registers-in-closure')]
+final class RegistersOnlyInAClosure extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $later = function(): void {
+            $this->specifyParameters();
+        };
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+#[Signature('report:registers-in-anonymous-class')]
+final class RegistersOnlyInAnAnonymousClass extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $later = new class extends Command {
+            public function register(): void
+            {
+                $this->specifyParameters();
+            }
+        };
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+final class AssignsTheSignatureFirst extends Command
+{
+    public function __construct()
+    {
+        $this->signature = 'report:assigns-signature-first';
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

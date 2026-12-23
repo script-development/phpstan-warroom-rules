@@ -221,3 +221,123 @@ final class ConfigureUnderAFrameworkParent extends SeedCommand
         return [['dataset-size', null, 4, '']];
     }
 }
+
+abstract class SelfHelperParent extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        self::prepare();
+    }
+
+    protected function prepare(): void
+    {
+        $this->specifyParameters();
+    }
+}
+
+// self:: runs the parent's helper, not the override.
+#[Signature('silent:overrides-self-helper')]
+final class OverridesTheSelfHelper extends SelfHelperParent
+{
+    protected function prepare(): void {}
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+#[Signature('silent:conditional-registration')]
+final class RegistersConditionally extends Command
+{
+    public function __construct(bool $tenanted = true)
+    {
+        parent::__construct();
+
+        if ($tenanted) {
+            $this->specifyParameters();
+        }
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+// Command::__construct() has already run without a signature.
+final class AssignsTheSignatureLate extends Command
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $this->signature = 'silent:assigns-signature-late';
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+final class AssignsANullSignature extends Command
+{
+    public function __construct()
+    {
+        $this->signature = null;
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+// Only the signature decides; a name does not.
+final class AssignsANameFirst extends Command
+{
+    public function __construct()
+    {
+        $this->name = 'silent:assigns-name-first';
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
+
+final class AssignsAnotherInstancesSignature extends Command
+{
+    public function __construct(self $other)
+    {
+        $other->signature = 'silent:assigns-another-signature';
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}

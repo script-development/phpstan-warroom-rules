@@ -36,16 +36,20 @@ use function str_starts_with;
  * option throws only at run time.
  *
  * The call is found by following the constructor that runs: the class's own, a
- * trait's or a parent's, through `parent::` and `$this->` calls, and the
- * `configure()` and `configureDefaults()` hooks the framework's constructors
- * call. A class constructor shadows a trait's.
+ * trait's or a parent's, through `$this->`, `static::`, `self::` and `parent::`
+ * calls, and the `configure()` and `configureDefaults()` hooks the framework's
+ * constructors call. A class constructor shadows a trait's. A signature is a
+ * `#[Signature]` attribute, a `$signature` default, or a `$this->signature`
+ * the constructor assigns before `parent::__construct()`.
  * Framework code (`Illuminate\`, `Symfony\`) is taken as never calling it but
  * from `Command::__construct()`, as in Laravel 13.48.
  *
  * Declines, never reports, when the path passes through code this run did not
  * analyse: a parent class or trait from a vendor package other than the
- * framework, or one a partial run leaves out. Abstract commands are not
- * reported.
+ * framework, or one a partial run leaves out. A `specifyParameters()` call
+ * under a condition counts as registration: the branch may well run, and a
+ * false positive costs more than a missed dead option (ADR-0021). Abstract
+ * commands are not reported.
  *
  * Doctrine source: war-room §Architectural Principles — Explicit over implicit
  * (#1).
@@ -59,8 +63,11 @@ final class ForbidDeadCommandParametersRule implements Rule
     /** Called on the command from `Command::__construct()` and Symfony's, with a signature. */
     private const array HOOK_METHODS = ['configure', 'configuredefaults'];
 
-    /** @var array<string, array{list<string>, list<string>}> */
+    /** @var array<string, array{list<string>, list<string>, list<string>}> */
     private array $calls = [];
+
+    /** @var array<string, true> */
+    private array $assignsSignature = [];
 
     public function __construct(
         private readonly ReflectionProvider $reflectionProvider,
@@ -77,10 +84,15 @@ final class ForbidDeadCommandParametersRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $this->calls = [];
+        $this->assignsSignature = [];
 
         foreach ($node->get(ConsoleCommandMethodCollector::class) as $rows) {
-            foreach ($rows as [$class, $method, $onThis, $onParent]) {
-                $this->calls[$this->key($class, $method)] = [$onThis, $onParent];
+            foreach ($rows as [$class, $method, $onThis, $onSelf, $onParent, $assignsSignature]) {
+                $this->calls[$this->key($class, $method)] = [$onThis, $onSelf, $onParent];
+
+                if ($assignsSignature) {
+                    $this->assignsSignature[$this->key($class, $method)] = true;
+                }
             }
         }
 
@@ -147,7 +159,13 @@ final class ForbidDeadCommandParametersRule implements Rule
             }
         }
 
-        return ($command->getNativeReflection()->getDefaultProperties()['signature'] ?? null) !== null;
+        if (($command->getNativeReflection()->getDefaultProperties()['signature'] ?? null) !== null) {
+            return true;
+        }
+
+        $constructor = $command->getNativeMethod('__construct');
+
+        return array_key_exists($this->key($constructor->getDeclaringClass()->getName(), '__construct'), $this->assignsSignature);
     }
 
     /**
@@ -175,25 +193,29 @@ final class ForbidDeadCommandParametersRule implements Rule
 
             // Command's constructor runs the hooks; a framework command's passes on to its parent's.
             return $owner->getName() === Command::class
-                ? $this->reachesAny($command, $owner, self::HOOK_METHODS, [], $seen)
-                : $this->reachesAny($command, $owner, [], ['__construct'], $seen);
+                ? $this->reachesAny($command, $owner, self::HOOK_METHODS, [], [], $seen)
+                : $this->reachesAny($command, $owner, [], [], ['__construct'], $seen);
         }
 
         if (!array_key_exists($key, $this->calls)) {
             return null;
         }
 
-        [$onThis, $onParent] = $this->calls[$key];
+        [$onThis, $onSelf, $onParent] = $this->calls[$key];
 
-        return $this->reachesAny($command, $owner, $onThis, $onParent, $seen);
+        return $this->reachesAny($command, $owner, $onThis, $onSelf, $onParent, $seen);
     }
 
     /**
+     * A `$this` or `static::` call runs the command's method; a `self::` call
+     * runs the one the owner sees, even where the command overrides it.
+     *
      * @param list<string>        $onThis
+     * @param list<string>        $onSelf
      * @param list<string>        $onParent
      * @param array<string, true> $seen
      */
-    private function reachesAny(ClassReflection $command, ClassReflection $owner, array $onThis, array $onParent, array &$seen): ?bool
+    private function reachesAny(ClassReflection $command, ClassReflection $owner, array $onThis, array $onSelf, array $onParent, array &$seen): ?bool
     {
         $unknown = false;
         $parent = $owner->getParentClass();
@@ -202,6 +224,12 @@ final class ForbidDeadCommandParametersRule implements Rule
         foreach ($onThis as $method) {
             if ($command->hasNativeMethod($method)) {
                 $targets[] = $command->getNativeMethod($method);
+            }
+        }
+
+        foreach ($onSelf as $method) {
+            if ($owner->hasNativeMethod($method)) {
+                $targets[] = $owner->getNativeMethod($method);
             }
         }
 
