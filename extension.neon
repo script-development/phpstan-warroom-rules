@@ -8,8 +8,9 @@ parameters:
     # `false`; its parameters are merged after this file's.
     reportIgnoresWithoutComments: true
 
-    # `EnforceResourceDataValidatorOptInRule`: FQCN of the abstract resource
-    # base class. Default matches the kendo / emmie / ublgenie / entreezuil
+    # `EnforceResourceDataValidatorOptInRule` + `ForbidRelationLoadInResourceDataRule`:
+    # FQCN of the abstract resource base class. Default matches the kendo /
+    # emmie / ublgenie / entreezuil
     # convention `App\Http\Resources\ResourceData`. Override per consumer
     # `phpstan.neon` if a territory ships the base under a different FQCN.
     # NOTE: single backslashes — NEON only unescapes `\\` inside DOUBLE quotes;
@@ -31,6 +32,12 @@ parameters:
     # 1:1. Default empty ⇒ no exemptions, behaviour unchanged. Each FQCN uses
     # single backslashes — see the NEON-quoting note above.
     formRequestToDtoExemptClasses: []
+
+    # `EnforceFormRequestToDtoRule`: method names accepted besides `toDto()` and
+    # `toDtos()`, such as a filter request's `toFilterDto()`. Added to the two,
+    # never replacing them; compared as PHP compares method names, ignoring
+    # case. A malformed entry stops analysis. Default empty.
+    formRequestToDtoMethodNames: []
 
     # `ForbidEloquentMutationInControllersRule` + `EnforceCurrentUserAttributeRule`
     # + `ForbidResourceWrappedInJsonResponseRule`
@@ -121,6 +128,7 @@ parametersSchema:
     resourceDataBaseClass: string()
     formRequestBaseClass: string()
     formRequestToDtoExemptClasses: listOf(string())
+    formRequestToDtoMethodNames: listOf(string())
     controllerNamespacePrefixes: listOf(string())
     auditModelNamespacePrefixes: listOf(string())
     auditModelNameSuffixes: listOf(string())
@@ -145,6 +153,9 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidHttpExceptionInActionsRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidValidationExceptionInActionsRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidResourceWrappedInJsonResponseRule
@@ -174,7 +185,15 @@ services:
             controllerNamespacePrefixes: %controllerNamespacePrefixes%
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ResourceDataValidatorCollector
+        arguments:
+            resourceDataBaseClass: %resourceDataBaseClass%
+        tags: [phpstan.collector]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidRelationLoadInResourceDataRule
         arguments:
             resourceDataBaseClass: %resourceDataBaseClass%
         tags: [phpstan.rules.rule]
@@ -183,6 +202,7 @@ services:
         arguments:
             formRequestBaseClass: %formRequestBaseClass%
             exemptClasses: %formRequestToDtoExemptClasses%
+            dtoMethodNames: %formRequestToDtoMethodNames%
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceCurrentUserAttributeRule
@@ -241,6 +261,9 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidNegatedMultiValueExpectationRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidArrayFillableModelRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector

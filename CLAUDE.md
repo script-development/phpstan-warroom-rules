@@ -24,6 +24,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidDatabaseManagerInActionsRule` | ADR-0021 §Why ConnectionInterface | `forbidDatabaseManager.inAction` | v0.1.0 |
 | `ForbidAbortHelperRule` | War-room §Explicit over implicit | `forbidAbortHelper.abortUsed` | v0.1.0 |
 | `ForbidHttpExceptionInActionsRule` | War-room §Explicit over implicit + §FormRequest → DTO → Action | `forbidHttpExceptionInActions.httpExceptionInAction` | v0.5.0 |
+| `ForbidValidationExceptionInActionsRule` | War-room §Explicit over implicit + §FormRequest → DTO → Action | `forbidValidationExceptionInActions.validationExceptionInAction` | Unreleased |
 | `ForbidResourceWrappedInJsonResponseRule` | War-room §Explicit over implicit + ADR-0009 | `forbidResourceWrappedInJsonResponse.resourceWrapped` | v0.5.0 |
 | `ForbidInlineArrayJsonResponseInControllersRule` | ADR-0009 | `forbidInlineArrayJsonResponseInControllers.arrayPayload` | v0.8.0 |
 | `ForbidRawExceptionMessageInResponseRule` | War-room §Explicit over implicit + info-disclosure hardening | `forbidRawExceptionMessageInResponse.rawMessageInResponse` | v0.8.0 |
@@ -33,7 +34,8 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `EnforceAuditSnapshotOnRetryRule` | ADR-0001 §Snapshot-on-Retry Safety | `enforceAuditSnapshotOnRetry.firstStatementMustResetState` | v0.2.0; `App\Audit` and the one-hop logger seam Unreleased |
 | `EnforceAuditTransactionScopeRule` | ADR-0029 | `enforceAuditTransactionScope.nonTransactionalMutationInClosure` | v0.4.0 |
 | `ForbidEloquentMutationInControllersRule` | ADR-0011 + ADR-0019 | `forbidEloquentMutationInControllers.eloquentMutationInController` | v0.4.0 |
-| `EnforceResourceDataValidatorOptInRule` | ADR-0009 §EAGER_LOAD validator opt-in | `enforceResourceDataValidatorOptIn.missingValidatorCall` | v0.3.0 |
+| `EnforceResourceDataValidatorOptInRule` | ADR-0009 §EAGER_LOAD validator opt-in | `enforceResourceDataValidatorOptIn.missingValidatorCall` | v0.3.0; `EAGER_LOAD` Unreleased |
+| `ForbidRelationLoadInResourceDataRule` | ADR-0009 (amendment 2026-07-03) | `forbidRelationLoadInResourceData.loadsOwnRelation` | Unreleased |
 | `EnforceFormRequestToDtoRule` | ADR-0012 §FormRequest → DTO Flow | `enforceFormRequestToDto.missingToDtoMethod` | v0.4.0 |
 | `EnforceCurrentUserAttributeRule` | War-room §Explicit over implicit | `enforceCurrentUserAttribute.useAttributeInsteadOfRequestUser` | v0.4.0 |
 | `ForbidUntimedHttpClientRule` | War-room §Explicit HTTP timeouts (#8) | `forbidUntimedHttpClient.missingTimeout` | v0.9.0 |
@@ -46,6 +48,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidPlaceholderBodyRule` | War-room §Explicit over implicit (#1) | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | v0.12.0 |
 | `ForbidMixedConfigInjectionRule` | ADR-0016 § Type Safety | `forbidMixedConfigInjection.untypedConfigParameter` | v0.14.0 |
 | `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | v0.14.0 |
+| `ForbidArrayFillableModelRule` | ADR-0019 | `forbidArrayFillableModel.massAssignmentDeclared` | Unreleased |
 | `ConnectionTransactionReturnTypeExtension` | (type extension, no rule) | — | v0.1.0 |
 
 What each rule flags, and why, is in its class docblock and the README. What neither holds:

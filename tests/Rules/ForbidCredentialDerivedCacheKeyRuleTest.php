@@ -15,9 +15,12 @@ use ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidCredentialCastBypassRule;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidCredentialDerivedCacheKeyRule;
 
+use function array_map;
 use function count;
 use function file_get_contents;
+use function implode;
 use function preg_match_all;
+use function range;
 use function sort;
 use function sprintf;
 
@@ -68,18 +71,18 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
     public function testADigestBuiltInsideAKeyObjectReportsAtEveryCacheCallUsingIt(): void
     {
         $this->analyse([self::MODELS, self::FIXTURES . 'HashedKeyObject.php'], [
-            [self::message('lock', 'HashedKeyObject.php', 28), 36],
-            [self::message('get', 'HashedKeyObject.php', 28), 39],
-            [self::message('put', 'HashedKeyObject.php', 28), 49],
+            [self::message('lock', 'HashedKeyObject.php', 28, 'HashedKeyObject.php:28 -> HashedKeyObject.php:61 -> HashedKeyObject.php:71 -> HashedKeyObject.php:36'), 36],
+            [self::message('get', 'HashedKeyObject.php', 28, 'HashedKeyObject.php:28 -> HashedKeyObject.php:61 -> HashedKeyObject.php:66 -> HashedKeyObject.php:39'), 39],
+            [self::message('put', 'HashedKeyObject.php', 28, 'HashedKeyObject.php:28 -> HashedKeyObject.php:61 -> HashedKeyObject.php:66 -> HashedKeyObject.php:49'), 49],
         ]);
     }
 
     public function testAKeyDerivedInAnotherClassReportsAtTheCacheCall(): void
     {
         $this->analyse([self::MODELS, self::FIXTURES . 'KeyObjects.php'], [
-            [self::message('get', 'KeyObjects.php', 30), 22],
-            [self::message('get', 'KeyObjects.php', 61), 51],
-            [self::message('get', 'KeyObjects.php', 107), 87],
+            [self::message('get', 'KeyObjects.php', 30, 'KeyObjects.php:30 -> KeyObjects.php:20 -> KeyObjects.php:22'), 22],
+            [self::message('get', 'KeyObjects.php', 61, 'KeyObjects.php:61 -> KeyObjects.php:66 -> KeyObjects.php:51'), 51],
+            [self::message('get', 'KeyObjects.php', 107, 'KeyObjects.php:107 -> KeyObjects.php:94 -> KeyObjects.php:99 -> KeyObjects.php:87'), 87],
         ]);
     }
 
@@ -192,7 +195,7 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('putMany', 'SinkBinding.php', 128), 130],
             [self::message('putMany', 'SinkBinding.php', 136), 138],
             [self::message('get', 'SinkBinding.php', 144), 146],
-            [self::message('putMany', 'SinkBinding.php', 151), 154],
+            [self::message('putMany', 'SinkBinding.php', 151, 'SinkBinding.php:151 -> SinkBinding.php:152 -> SinkBinding.php:154'), 154],
             [self::message('get', 'SinkBinding.php', 169), 169],
             [self::message('getMultiple', 'SinkBinding.php', 174), 176],
             [self::message('many', 'SinkBinding.php', 191), 191],
@@ -201,11 +204,11 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('putMany', 'SinkBinding.php', 159), 222],
             [self::message('getMultiple', 'SinkBinding.php', 245), 247],
             [self::message('getMultiple', 'SinkBinding.php', 261), 263],
-            [self::message('putMany', 'SinkBinding.php', 285), 289],
-            [self::message('putMany', 'SinkBinding.php', 302), 305],
+            [self::message('putMany', 'SinkBinding.php', 285, 'SinkBinding.php:285 -> SinkBinding.php:287 -> SinkBinding.php:289'), 289],
+            [self::message('putMany', 'SinkBinding.php', 302, 'SinkBinding.php:302 -> SinkBinding.php:303 -> SinkBinding.php:305'), 305],
             [self::message('putMany', 'SinkBinding.php', 317), 319],
-            [self::message('forget', 'SinkBinding.php', 340), 343],
-            [self::message('get', 'SinkBinding.php', 366), 369],
+            [self::message('forget', 'SinkBinding.php', 340, 'SinkBinding.php:340 -> SinkBinding.php:342 -> SinkBinding.php:343'), 343],
+            [self::message('get', 'SinkBinding.php', 366, 'SinkBinding.php:366 -> SinkBinding.php:367 -> SinkBinding.php:369'), 369],
             [self::message('putMany', 'SinkBinding.php', 381), 383],
             [self::message('putMany', 'SinkBinding.php', 405), 407],
             [self::message('put', 'SinkBinding.php', 444), 444],
@@ -229,28 +232,28 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
     public function testTheAnalysisOverReportsAndNeverLosesATaint(): void
     {
         $expected = [
-            [self::message('get', 'Imprecision.php', 38), 41],
+            [self::message('get', 'Imprecision.php', 38, 'Imprecision.php:38 -> Imprecision.php:236 -> Imprecision.php:41'), 41],
             [self::message('get', 'Imprecision.php', 46), 48],
-            [self::message('get', 'Imprecision.php', 55), 57],
-            [self::message('get', 'Imprecision.php', 62), 65],
-            [self::message('get', 'Imprecision.php', 73), 76],
+            [self::message('get', 'Imprecision.php', 55, 'Imprecision.php:55 -> Imprecision.php:54 -> Imprecision.php:57'), 57],
+            [self::message('get', 'Imprecision.php', 62, 'Imprecision.php:62 -> Imprecision.php:63 -> Imprecision.php:65'), 65],
+            [self::message('get', 'Imprecision.php', 73, 'Imprecision.php:73 -> Imprecision.php:72 -> Imprecision.php:76'), 76],
             [self::message('get', 'Imprecision.php', 82), 84],
-            [self::message('forget', 'Imprecision.php', 106), 109],
+            [self::message('forget', 'Imprecision.php', 106, 'Imprecision.php:106 -> Imprecision.php:108 -> Imprecision.php:109'), 109],
             [self::message('forget', 'Imprecision.php', 115), 116],
             [self::message('get', 'Imprecision.php', 122), 122],
             [self::message('get', 'Imprecision.php', 211), 127],
             [self::message('get', 'Imprecision.php', 132), 132],
             [self::message('get', 'Imprecision.php', 139), 139],
             [self::message('get', 'Imprecision.php', 285), 286],
-            [self::message('get', 'Imprecision.php', 294), 297],
+            [self::message('get', 'Imprecision.php', 294, 'Imprecision.php:294 -> Imprecision.php:295 -> Imprecision.php:297'), 297],
             [self::message('get', 'Imprecision.php', 302), 308],
             [self::message('get', 'Imprecision.php', 313), 321],
             [self::message('get', 'Imprecision.php', 334), 333],
-            [self::message('get', 'Imprecision.php', 345), 347],
+            [self::message('get', 'Imprecision.php', 345, 'Imprecision.php:345 -> Imprecision.php:343 -> Imprecision.php:347'), 347],
             [self::message('get', 'Imprecision.php', 354), 359],
             [self::message('get', 'Imprecision.php', 364), 374],
             [self::message('get', 'Imprecision.php', 394), 397],
-            [self::message('get', 'Imprecision.php', 402), 406],
+            [self::message('get', 'Imprecision.php', 402, 'Imprecision.php:402 -> Imprecision.php:405 -> Imprecision.php:406'), 406],
             [self::message('get', 'Imprecision.php', 414), 414],
             [self::message('putMany', 'Imprecision.php', 444), 446],
             [self::message('putMany', 'Imprecision.php', 451), 453],
@@ -287,6 +290,22 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         self::assertSame($rows, $named);
     }
 
+    public function testAReportNamesThePlacesBetweenTheReadAndTheKey(): void
+    {
+        $file = 'TaintPath.php';
+
+        $this->analyse([self::MODELS, self::FIXTURES . $file], [
+            [self::message('get', $file, 20), 22],
+            [self::message('get', $file, 27, self::path($file, 27, 28, 30)), 30],
+            [self::message('get', $file, 36, self::path($file, 36, 35, 37, 39)), 39],
+            [self::message('get', $file, 44, self::path($file, 44, 45, 47)), 47],
+            [self::message('get', $file, 52, self::path($file, 52, 129, 134, 54)), 54],
+            [sprintf(self::MESSAGE, 'get', 'App\CredentialDerivedCacheKey\Models\Ledger::$iban (read at TaintPath.php:60), ' . self::VAULT_KEY . ' (read at TaintPath.php:59)') . ' Path: ' . self::path($file, 60, 61, 63) . '; ' . self::path($file, 59, 61, 63) . '.', 63],
+            [self::message('get', $file, 68, self::path($file, 68, ...range(69, 88), ...[90])), 90],
+            [self::message('get', $file, 95, self::path($file, 95, ...range(96, 105)) . ' -> ... -> ' . self::path($file, ...range(108, 117), ...[119])), 119],
+        ]);
+    }
+
     /**
      * A model whose casts cannot be read may hold a credential in any
      * attribute, so a read of it that reaches a cache key reports under its
@@ -320,9 +339,9 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         $this->collectorOverride = $container->getByType(CacheKeyTaintCollector::class);
 
         $this->analyse([self::FIXTURES . 'KeyObjects.php'], [
-            [self::message('get', 'KeyObjects.php', 30), 22],
-            [self::message('get', 'KeyObjects.php', 61), 51],
-            [self::message('get', 'KeyObjects.php', 107), 87],
+            [self::message('get', 'KeyObjects.php', 30, 'KeyObjects.php:30 -> KeyObjects.php:20 -> KeyObjects.php:22'), 22],
+            [self::message('get', 'KeyObjects.php', 61, 'KeyObjects.php:61 -> KeyObjects.php:66 -> KeyObjects.php:51'), 51],
+            [self::message('get', 'KeyObjects.php', 107, 'KeyObjects.php:107 -> KeyObjects.php:94 -> KeyObjects.php:99 -> KeyObjects.php:87'), 87],
         ]);
     }
 
@@ -365,8 +384,13 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         return [$this->collectorOverride ?? new CacheKeyTaintCollector(self::createReflectionProvider())];
     }
 
-    private static function message(string $method, string $file, int $readLine): string
+    private static function path(string $file, int ...$lines): string
     {
-        return sprintf(self::MESSAGE, $method, self::VAULT_KEY . sprintf(' (read at %s:%d)', $file, $readLine));
+        return implode(' -> ', array_map(static fn(int $line): string => $file . ':' . $line, $lines));
+    }
+
+    private static function message(string $method, string $file, int $readLine, ?string $path = null): string
+    {
+        return sprintf(self::MESSAGE, $method, self::VAULT_KEY . sprintf(' (read at %s:%d)', $file, $readLine)) . ($path === null ? '' : ' Path: ' . $path . '.');
     }
 }

@@ -339,11 +339,74 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAUnionOfABuilderAndARelationIsCheckedBranchByBranch(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0021UnionReceivers.php'], [
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 19],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 27],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 34],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 41],
+        ]);
+    }
+
+    public function testTheNearestTableSettingCallNamesTheTable(): void
+    {
+        $this->tableModelOverride = [
+            'users' => 'App\Models\CredentialCastBypass\User',
+            'articles' => 'App\Models\CredentialCastBypass\Article',
+        ];
+
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0035FromAfterTable.php'], [
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 18],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 23],
+        ]);
+    }
+
+    public function testASpreadIsReadByElementOrderAndByName(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0050SpreadWrites.php'], [
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 13],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 18],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 26],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'insert'), 31],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 36],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 41],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 46],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 51],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 59],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'incrementEach'), 67],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 75],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 83],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 91],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 99],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 104],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 112],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 117],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 122],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 129],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 137],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 145],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 154],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 162],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 170],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 178],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 187],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 197],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 205],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 213],
+        ]);
+    }
+
     // -------------------------------------------------------------- GREEN ---
 
     public function testModelPathAndNonCredentialWritesAreClean(): void
     {
         $this->analyse([self::CLEAN_WRITES], []);
+    }
+
+    public function testASpreadThatCannotReachThePayloadSlotIsClean(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0050SpreadCleanWrites.php'], []);
     }
 
     public function testRawTableWritesAreSilentWithTheDefaultEmptyMap(): void
@@ -943,6 +1006,7 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
             'App\Models\CredentialCastBypass\ConstantCastModel',
             'App\Models\CredentialCastBypass\ConstantCastPropertyModel',
             'App\Models\CredentialCastBypass\NestedLiteralCastModel',
+            'App\Models\CredentialCastBypass\Pwr0021Household',
             // The shape table's classes share ONE file, so a duplicate FQCN
             // would redirect every row of it at once rather than one model.
             ...array_map(
