@@ -78,7 +78,7 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
     }
 
     /**
-     * PWR-0004, #112. A write on a store a filesystem or cache manager hands
+     * #112. A write on a store a filesystem or cache manager hands
      * out, or on the cache manager itself, is not a database write.
      */
     public function testIgnoresWritesOnAStoreAManagerHandsOut(): void
