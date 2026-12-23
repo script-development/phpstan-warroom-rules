@@ -80,10 +80,10 @@ final class ForbidCredentialCastBypassResultCacheTest extends TestCase
     public static function castDeclarations(): array
     {
         return [
-            'casts() on the model' => ['ResultCacheUser.php', 17],
-            '$casts on the model' => ['ResultCachePropertyUser.php', 18],
-            'casts() on the parent' => ['ResultCacheBase.php', 19],
-            '$casts in a trait' => ['ResultCacheHasCasts.php', 20],
+            'casts() on the model' => ['ResultCacheUser.php', 16],
+            '$casts on the model' => ['ResultCachePropertyUser.php', 17],
+            'casts() on the parent' => ['ResultCacheBase.php', 18],
+            '$casts in a trait' => ['ResultCacheHasCasts.php', 19],
         ];
     }
 
