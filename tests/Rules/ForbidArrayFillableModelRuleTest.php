@@ -130,6 +130,61 @@ final class ForbidArrayFillableModelRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAVendorParentsDeclarationIsReportedOnTheModel(): void
+    {
+        $this->analyse([$this->fixture('InheritsVendorGuarded')], [
+            [sprintf(self::MESSAGE, 'InheritsVendorGuarded', '$guarded through parent Acme\Billing\UnguardedSubscription'), 9],
+        ]);
+    }
+
+    public function testTheNearestVendorParentThatDeclaresIsReported(): void
+    {
+        $this->analyse([$this->fixture('InheritsThroughPlainVendorParent')], [
+            [sprintf(self::MESSAGE, 'InheritsThroughPlainVendorParent', '$guarded through parent Acme\Billing\UnguardedSubscription'), 9],
+        ]);
+    }
+
+    public function testAVendorParentsAttributeIsReportedOnTheModel(): void
+    {
+        $this->analyse([$this->fixture('InheritsVendorFillableAttribute')], [
+            [sprintf(self::MESSAGE, 'InheritsVendorFillableAttribute', '#[Fillable] through parent Acme\Billing\FillableInvoice'), 9],
+        ]);
+    }
+
+    public function testAVendorParentsTraitIsReportedOnTheModel(): void
+    {
+        $this->analyse([$this->fixture('InheritsVendorTraitGuarded')], [
+            [sprintf(self::MESSAGE, 'InheritsVendorTraitGuarded', '$guarded through trait Acme\Billing\GuardsNothing through parent Acme\Billing\TraitGuardedReceipt'), 9],
+        ]);
+    }
+
+    public function testAModelsOwnDeclarationIsReportedInsteadOfAVendorParents(): void
+    {
+        $this->analyse([$this->fixture('OwnFillableOverVendorGuarded')], [
+            [sprintf(self::MESSAGE, 'OwnFillableOverVendorGuarded', '$fillable'), 9],
+        ]);
+    }
+
+    public function testAnAppParentOverAVendorParentIsReportedAtItsOwnDeclarationOnly(): void
+    {
+        $this->analyse([$this->fixture('AppBaseOverVendorGuarded'), $this->fixture('ChildOfAppBaseOverVendorGuarded')], [
+            [sprintf(self::MESSAGE, 'AppBaseOverVendorGuarded', '$fillable'), 9],
+        ]);
+    }
+
+    public function testAClassInTheModelsOwnVendorFolderIsNotAVendorParent(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/ArrayFillableModel/vendor/acme/billing/src/AnalysedInVendorFolder.php'], []);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function getAdditionalConfigFiles(): array
+    {
+        return [__DIR__ . '/../Fixtures/ArrayFillableModel/vendor-stubs.neon'];
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidArrayFillableModelRule($this->createReflectionProvider());
