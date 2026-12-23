@@ -182,6 +182,7 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
                 [self::MESSAGE, 19],
                 [self::MESSAGE, 20],
                 [self::MESSAGE, 22],
+                [self::MESSAGE, 23],
             ],
         );
     }
@@ -191,10 +192,11 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../Fixtures/UntimedHttpClient/ViolationDynamicVerbNoTimeout.php'],
             [
-                [self::MESSAGE, 23],
                 [self::MESSAGE, 24],
                 [self::MESSAGE, 25],
                 [self::MESSAGE, 26],
+                [self::MESSAGE, 27],
+                [self::MESSAGE, 29],
             ],
         );
     }

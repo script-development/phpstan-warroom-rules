@@ -20,5 +20,6 @@ final readonly class ViolationSendOptionsNoTimeout
         $this->http->withToken($token)->send('POST', $url, ['verify' => false]);
         // post() takes no options: a third argument never reaches the request.
         Http::withToken($token)->post($url, [], ['timeout' => 5]);
+        Http::send(options: [], method: 'GET', url: $url);
     }
 }

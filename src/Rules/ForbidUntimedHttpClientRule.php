@@ -248,14 +248,51 @@ final class ForbidUntimedHttpClientRule implements Rule
     }
 
     /**
-     * `send($method, $url, $options)` merges its third argument into the same
-     * request options as `withOptions()`. The other send verbs take no options,
-     * and a dynamic verb may be `send()`.
+     * `send($method, $url, $options)` merges its options into the same request
+     * options as `withOptions()`. The other send verbs take no options, so a
+     * dynamic verb's are read only when its name may be `send`.
      */
     private function sendOptionsMayCarryTimeout(MethodCall|StaticCall $send, Scope $scope): bool
     {
-        return ($send->name instanceof Expr || $this->methodName($send->name) === 'send')
-            && $this->optionsMayCarryTimeout($send->getArgs()[2]->value ?? null, $scope);
+        return $this->mayBeSend($send->name, $scope)
+            && $this->optionsMayCarryTimeout($this->sendOptions($send), $scope);
+    }
+
+    private function mayBeSend(mixed $name, Scope $scope): bool
+    {
+        if (!$name instanceof Expr) {
+            return $this->methodName($name) === 'send';
+        }
+
+        $verbs = $scope->getType($name)->getConstantStrings();
+
+        if ($verbs === []) {
+            return true;
+        }
+
+        foreach ($verbs as $verb) {
+            if (mb_strtolower($verb->getValue()) === 'send') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `$options` by name, else the third argument.
+     */
+    private function sendOptions(MethodCall|StaticCall $send): ?Expr
+    {
+        $args = $send->getArgs();
+
+        foreach ($args as $arg) {
+            if ($arg->name?->toString() === 'options') {
+                return $arg->value;
+            }
+        }
+
+        return ($args[2] ?? null)?->value;
     }
 
     /**

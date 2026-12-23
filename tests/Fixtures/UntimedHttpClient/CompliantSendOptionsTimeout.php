@@ -18,5 +18,6 @@ final readonly class CompliantSendOptionsTimeout
         Http::send('GET', $url, ['timeout' => 5]);
         Http::withToken($token)->send('GET', $url, ['timeout' => 5]);
         $this->http->withToken($token)->send('POST', $url, ['timeout' => 5]);
+        Http::send(options: ['timeout' => 5], method: 'GET', url: $url);
     }
 }
