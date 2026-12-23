@@ -181,6 +181,32 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         );
     }
 
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Http\\Resources\\ResourceData' names no class.");
+
+        new EnforceResourceDataValidatorOptInRule($reflectionProvider, 'App\Http\Resources\ResourceData');
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceResourceDataValidatorOptInRule($reflectionProvider, self::getContainer()->getParameter('resourceDataBaseClass'));
+
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php',
+            ],
+            [],
+        );
+    }
+
     public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
     {
         $this->expectException(InvalidArgumentException::class);

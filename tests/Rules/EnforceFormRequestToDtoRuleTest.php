@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use Illuminate\Foundation\Http\FormRequest;
 use InvalidArgumentException;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
@@ -306,6 +307,26 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
             ],
             [],
         );
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestBaseClass 'Illuminate\\Foundation\\Http\\FormRequest' names no class.");
+
+        new EnforceFormRequestToDtoRule($reflectionProvider, FormRequest::class);
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($reflectionProvider, self::getContainer()->getParameter('formRequestBaseClass'));
+
+        $this->analyse([self::STUBS, __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php'], []);
     }
 
     public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void

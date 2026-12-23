@@ -80,13 +80,17 @@ final class EnforceResourceDataValidatorOptInRule implements Rule
     /** `validateRelationsLoaded`, lower-case because the call is matched folded. */
     private const string VALIDATOR_METHOD_NAME = 'validaterelationsloaded';
 
+    private string $resourceDataBaseClass;
+
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $resourceDataBaseClass = self::DEFAULT_BASE_CLASS,
+        ?string $resourceDataBaseClass = null,
     ) {
-        if ($resourceDataBaseClass !== self::DEFAULT_BASE_CLASS && !$reflectionProvider->hasClass($resourceDataBaseClass)) {
+        if ($resourceDataBaseClass !== null && !$reflectionProvider->hasClass($resourceDataBaseClass)) {
             throw new InvalidArgumentException(sprintf("resourceDataBaseClass '%s' names no class. A base that does not exist switches the rule off, so it is refused rather than skipped.", $resourceDataBaseClass));
         }
+
+        $this->resourceDataBaseClass = $resourceDataBaseClass ?? self::DEFAULT_BASE_CLASS;
     }
 
     public function getNodeType(): string
