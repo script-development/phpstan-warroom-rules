@@ -592,6 +592,14 @@ final class ForbidCredentialCastBypassRule implements Rule
     }
 
     /**
+     * @return list<string>
+     */
+    public function castSourceFilesOf(string $modelFqcn): array
+    {
+        return $this->castResolutionFor($modelFqcn)['files'];
+    }
+
+    /**
      * Every model whose table this write could target — normally one, more when
      * the receiver's type is a UNION of builders. Empty when no model can be
      * established statically.
