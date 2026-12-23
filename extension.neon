@@ -8,21 +8,25 @@ parameters:
     # `false`; its parameters are merged after this file's.
     reportIgnoresWithoutComments: true
 
-    # `EnforceResourceDataValidatorOptInRule`: FQCN of the abstract resource
-    # base class. Default matches the kendo / emmie / ublgenie / entreezuil
+    # `EnforceResourceDataValidatorOptInRule` + `ForbidRelationLoadInResourceDataRule`:
+    # FQCN of the abstract resource base class. Default matches the kendo /
+    # emmie / ublgenie / entreezuil
     # convention `App\Http\Resources\ResourceData`. Override per consumer
     # `phpstan.neon` if a territory ships the base under a different FQCN.
     # NOTE: single backslashes — NEON only unescapes `\\` inside DOUBLE quotes;
     # in single quotes (and unquoted) `\\` stays two literal characters, which
-    # decodes to a class name that matches nothing and silently no-ops the rule.
-    resourceDataBaseClass: 'App\Http\Resources\ResourceData'
+    # decodes to a class name that matches nothing and stops analysis.
+    # Left null, the rule takes that default and stays silent on a tree that
+    # lacks it; a class named here must exist.
+    resourceDataBaseClass: null
 
     # `EnforceFormRequestToDtoRule`: FQCN of the FormRequest base class.
     # Default matches the Laravel framework base every territory's requests
     # ultimately extend. Override per consumer `phpstan.neon` to narrow the
     # contract to a territory-local base FQCN. Single backslashes — see the
-    # NEON-quoting note above.
-    formRequestBaseClass: 'Illuminate\Foundation\Http\FormRequest'
+    # NEON-quoting note above. Left null, the rule takes that base and stays
+    # silent on a tree that lacks it; a class named here must exist.
+    formRequestBaseClass: null
 
     # `EnforceFormRequestToDtoRule`: list of fully-qualified class names to
     # exempt from the `toDto()` contract (exact-FQCN match). The class-keyed
@@ -31,6 +35,12 @@ parameters:
     # 1:1. Default empty ⇒ no exemptions, behaviour unchanged. Each FQCN uses
     # single backslashes — see the NEON-quoting note above.
     formRequestToDtoExemptClasses: []
+
+    # `EnforceFormRequestToDtoRule`: method names accepted besides `toDto()` and
+    # `toDtos()`, such as a filter request's `toFilterDto()`. Added to the two,
+    # never replacing them; compared as PHP compares method names, ignoring
+    # case. A malformed entry stops analysis. Default empty.
+    formRequestToDtoMethodNames: []
 
     # `ForbidEloquentMutationInControllersRule` + `EnforceCurrentUserAttributeRule`
     # + `ForbidResourceWrappedInJsonResponseRule`
@@ -117,10 +127,18 @@ parameters:
     narrowingHelperNamespacePrefixes:
         - 'App'
 
+    # `ForbidSentinelFallbackOnNarrowingHelperRule`: `FQCN::method` helpers,
+    # named by their declaring class, whose null only ever means the value is
+    # absent (they throw on unreadable input), so a fallback on them is not
+    # reported. A malformed entry stops analysis. Each FQCN uses single
+    # backslashes — see the NEON-quoting note above.
+    narrowingHelperNullMeansAbsent: []
+
 parametersSchema:
-    resourceDataBaseClass: string()
-    formRequestBaseClass: string()
+    resourceDataBaseClass: schema(string(), nullable())
+    formRequestBaseClass: schema(string(), nullable())
     formRequestToDtoExemptClasses: listOf(string())
+    formRequestToDtoMethodNames: listOf(string())
     controllerNamespacePrefixes: listOf(string())
     auditModelNamespacePrefixes: listOf(string())
     auditModelNameSuffixes: listOf(string())
@@ -129,6 +147,7 @@ parametersSchema:
     credentialCastTableModels: arrayOf(string())
     dateParsingNamespaces: listOf(string())
     narrowingHelperNamespacePrefixes: listOf(string())
+    narrowingHelperNullMeansAbsent: listOf(string())
 
 services:
     -
@@ -145,6 +164,9 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidHttpExceptionInActionsRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidValidationExceptionInActionsRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidResourceWrappedInJsonResponseRule
@@ -174,7 +196,15 @@ services:
             controllerNamespacePrefixes: %controllerNamespacePrefixes%
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ResourceDataValidatorCollector
+        arguments:
+            resourceDataBaseClass: %resourceDataBaseClass%
+        tags: [phpstan.collector]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidRelationLoadInResourceDataRule
         arguments:
             resourceDataBaseClass: %resourceDataBaseClass%
         tags: [phpstan.rules.rule]
@@ -183,6 +213,7 @@ services:
         arguments:
             formRequestBaseClass: %formRequestBaseClass%
             exemptClasses: %formRequestToDtoExemptClasses%
+            dtoMethodNames: %formRequestToDtoMethodNames%
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceCurrentUserAttributeRule
@@ -226,9 +257,13 @@ services:
             credentialCastTableModels: %credentialCastTableModels%
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\NodeVisitor\ReturnedExpressionVisitor
+        tags: [phpstan.parser.richParserNodeVisitor]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSentinelFallbackOnNarrowingHelperRule
         arguments:
             narrowingHelperNamespacePrefixes: %narrowingHelperNamespacePrefixes%
+            narrowingHelperNullMeansAbsent: %narrowingHelperNullMeansAbsent%
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidSwallowedBroadExceptionRule
@@ -241,6 +276,9 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidNegatedMultiValueExpectationRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidArrayFillableModelRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector

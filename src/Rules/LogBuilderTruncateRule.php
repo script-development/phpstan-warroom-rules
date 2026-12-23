@@ -15,19 +15,28 @@ use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\FileTypeMapper;
 use PHPStan\Type\ObjectType;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
+use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
 
+use function in_array;
 use function mb_stripos;
 
 /**
- * Forbids `Builder->truncate()` calls where the fluent chain's most recent
- * `table()` invocation targets a Log-named table (string-literal first
- * argument containing `"log"` / `"logs"`, case-insensitive substring match).
+ * Forbids `truncate()`, `delete()`, `update()`, `upsert()` and `forceDelete()`
+ * on a builder whose fluent chain's most recent `table()` invocation targets a
+ * Log-named table (string-literal first argument containing `"log"` /
+ * `"logs"`, case-insensitive substring match).
  *
  * Doctrine source: ADR-0001 §Append-only — audit records have no UPDATE, no
- * DELETE; `truncate()` is the bluntest delete and bypasses Eloquent events,
- * observers, and audit triggers entirely.
+ * DELETE; a builder write bypasses Eloquent events, observers, and audit
+ * triggers entirely, and `update()` rewrites a record in place.
+ *
+ * A method marked `@audit-retention-prune <KEY>` may delete, and one marked
+ * `@audit-anonymisation <KEY>` may update or upsert: `AuditWriteMarker` reads
+ * the marker, and a marker without an ADR or ticket key exempts nothing.
+ * `truncate()` is never exempt.
  *
  * Sibling rule to `LogRule`. Shares the `logRule.logModification` identifier
  * so consumer `phpstan.neon` `ignoreErrors` entries cover the whole
@@ -40,7 +49,7 @@ use function mb_stripos;
  * call in the same fluent chain.
  *
  * Detection (all three must hold to fire):
- *   1. The `MethodCall` name is `truncate`.
+ *   1. The `MethodCall` name is one of the five above.
  *   2. The receiver type is a (subtype of) `Illuminate\Database\Query\Builder`
  *      or `Illuminate\Database\Eloquent\Builder` — type-based via
  *      `ObjectType::isSuperTypeOf()`, not property-name string matching.
@@ -80,6 +89,12 @@ final class LogBuilderTruncateRule implements Rule
 
     private const string TABLE_SETTING_METHOD = 'table';
 
+    private const array WRITE_METHODS = ['truncate', 'delete', 'update', 'upsert', 'forcedelete'];
+
+    public function __construct(
+        private readonly FileTypeMapper $fileTypeMapper,
+    ) {}
+
     public function getNodeType(): string
     {
         return MethodCall::class;
@@ -87,7 +102,7 @@ final class LogBuilderTruncateRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (!$node->name instanceof Identifier || $node->name->toLowerString() !== 'truncate') {
+        if (!$node->name instanceof Identifier || !in_array($node->name->toLowerString(), self::WRITE_METHODS, true)) {
             return [];
         }
 
@@ -101,8 +116,14 @@ final class LogBuilderTruncateRule implements Rule
             return [];
         }
 
+        $markerHint = AuditWriteMarker::hint($node->name->toLowerString(), $scope, $this->fileTypeMapper);
+
+        if ($markerHint === null) {
+            return [];
+        }
+
         return [
-            RuleErrorBuilder::message(AppendOnlyLogMessage::for($node->name->toString(), "table '{$table}'", 'table', self::IDENTIFIER))
+            RuleErrorBuilder::message(AppendOnlyLogMessage::for($node->name->toString(), "table '{$table}'", 'table', self::IDENTIFIER, $markerHint))
                 ->identifier(self::IDENTIFIER)
                 ->build(),
         ];

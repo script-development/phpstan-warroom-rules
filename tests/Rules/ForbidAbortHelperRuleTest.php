@@ -86,6 +86,23 @@ final class ForbidAbortHelperRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAFunctionNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/CaseFolding/Names/Services.php'],
+            [
+                [
+                    'Use of ABORT() is forbidden. Throw a proper HTTP exception instead (e.g., NotFoundHttpException, UnauthorizedHttpException, HttpException).',
+                    21,
+                ],
+                [
+                    'Use of Abort_If() is forbidden. Throw a proper HTTP exception instead (e.g., NotFoundHttpException, UnauthorizedHttpException, HttpException).',
+                    26,
+                ],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidAbortHelperRule;
