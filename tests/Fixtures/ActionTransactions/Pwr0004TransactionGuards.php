@@ -254,6 +254,19 @@ final readonly class Pwr0004GuardOnAnUntypedParameter
     }
 }
 
+final readonly class Pwr0004GuardOnAnUntypedParameterBesideAConnection
+{
+    public function execute(ConnectionInterface $connection, $other): void
+    {
+        if ($other->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $connection->table('a')->insert([]);
+        $other->save();
+    }
+}
+
 /**
  * Runs inside the caller's transaction.
  */
