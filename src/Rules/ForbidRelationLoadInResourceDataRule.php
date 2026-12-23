@@ -19,6 +19,7 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ResourceDataBaseClass;
 
 use function array_map;
 use function in_array;
@@ -74,10 +75,14 @@ final class ForbidRelationLoadInResourceDataRule implements Rule
         'loadsum',
     ];
 
+    private string $resourceDataBaseClass;
+
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $resourceDataBaseClass = 'App\Http\Resources\ResourceData',
-    ) {}
+        ?string $resourceDataBaseClass = null,
+    ) {
+        $this->resourceDataBaseClass = ResourceDataBaseClass::resolve($reflectionProvider, $resourceDataBaseClass);
+    }
 
     public function getNodeType(): string
     {
