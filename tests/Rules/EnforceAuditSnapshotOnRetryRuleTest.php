@@ -136,6 +136,124 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
         );
     }
 
+    public function testAuditLoggerOwnTransactionMissingRefreshIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenAuditLoggerMissingRefresh.php'],
+            [
+                [self::EXPECTED_MESSAGE, 18],
+            ],
+        );
+    }
+
+    public function testAuditLoggerOwnTransactionWithRefreshIsCompliant(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenAuditLoggerWithRefresh.php'],
+            [],
+        );
+    }
+
+    public function testAuditNamespaceClassThatIsNoEntityAuditLoggerIsOutOfScope(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenAuditChannelLogger.php'],
+            [],
+        );
+    }
+
+    public function testActionInjectingASeamThatOwnsTheLoggerIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughSeam.php'],
+            [
+                [self::EXPECTED_MESSAGE, 33],
+            ],
+        );
+    }
+
+    public function testActionInjectingASeamThatOwnsTheLoggerWithRefreshIsCompliant(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughSeamWithRefresh.php'],
+            [],
+        );
+    }
+
+    public function testActionInjectingAUnionThatHoldsALoggerSeamIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughUnionSeam.php'],
+            [
+                [self::EXPECTED_MESSAGE, 19],
+            ],
+        );
+    }
+
+    public function testActionInjectingASeamWhoseLoggerIsAUnionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughSeamWithUnionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 30],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInANullableUnionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithUnionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 22],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInAnIntersectionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithIntersectionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 25],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInADnfTypeIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithDnfLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 21],
+            ],
+        );
+    }
+
+    public function testActionInjectingAHelperWithoutLoggerIsOutOfScope(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughHelperWithoutLogger.php'],
+            [],
+        );
+    }
+
+    public function testActionInjectingOnlyTheAuditLoggerContractIsOutOfScope(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithAuditLoggerContract.php'],
+            [],
+        );
+    }
+
+    public function testActionTwoHopsFromTheLoggerIsOutOfScope(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionTwoHopsFromLogger.php'],
+            [],
+        );
+    }
+
     /**
      * WR-1291. A namespace that only shares the prefix's opening characters is
      * not inside it.
@@ -170,6 +288,6 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
 
     protected function getRule(): Rule
     {
-        return new EnforceAuditSnapshotOnRetryRule;
+        return new EnforceAuditSnapshotOnRetryRule($this->createReflectionProvider());
     }
 }
