@@ -41,6 +41,8 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
 
     private const string NAME_CAST = "'name' => 'string',";
 
+    private const string BOX_WRITE = "\$box->label = 'renamed';";
+
     private const string IDENTIFIER = 'forbidCredentialDerivedCacheKey.keyFromEncryptedAttribute';
 
     private string $dir;
@@ -101,6 +103,23 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
         $this->addEncryptedCast($declaringFile);
 
         self::assertSame([$line . ' ' . self::IDENTIFIER], $this->analyse());
+    }
+
+    public function testAPropertyWriteRemovedOrAddedInAnotherFileIsSeenFromAWarmCache(): void
+    {
+        $this->addEncryptedCast('ResultCacheVault.php');
+        $writer = $this->dir . '/src/ResultCacheBoxLabel.php';
+        $source = (string) file_get_contents($writer);
+
+        self::assertSame(['19 ' . self::IDENTIFIER], $this->analyse());
+
+        file_put_contents($writer, str_replace(self::BOX_WRITE, '', $source));
+
+        self::assertSame(['29 ' . self::IDENTIFIER, '19 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
+
+        file_put_contents($writer, $source);
+
+        self::assertSame(['19 ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
     }
 
     private function addEncryptedCast(string $declaringFile): void

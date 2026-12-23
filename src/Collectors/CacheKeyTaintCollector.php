@@ -386,13 +386,16 @@ final class CacheKeyTaintCollector implements Collector
     }
 
     /**
+     * A flow into a property is kept even when it carries nothing: the write
+     * alone tells the rule the property's slot is written.
+     *
      * @param list<array{string, Term, int|null, int}> $flows
      *
      * @return Facts|null
      */
     private function placedFlows(string $scope, array $flows): ?array
     {
-        $flows = array_values(array_filter($flows, static fn(array $flow): bool => $flow[1] !== []));
+        $flows = array_values(array_filter($flows, static fn(array $flow): bool => $flow[1] !== [] || str_starts_with($flow[0], 'p|')));
 
         return $flows === [] ? null : ['scope' => $scope, 'flows' => $flows];
     }

@@ -97,6 +97,9 @@ use function str_starts_with;
  *     matches) [`missesAMatchWrittenByReferenceInsideACall`];
  *   - a write to a property named at runtime (`$box->{$name} = …`)
  *     [`missesACredentialWrittenToADynamicProperty`];
+ *   - a declared property that analysed code writes, read off an object an
+ *     unanalysed call built from the credential: the read is the property's
+ *     slot alone [`missesAFieldAnUnanalysedCallFilledThatAnalysedCodeAlsoWrites`];
  *   - array access on a cache handle (`$cache[$key]`)
  *     [`missesArrayAccessOnACacheHandle`], or a cache handle or method PHPStan
  *     cannot resolve — `app('cache')` without larastan, a `mixed` value, a
