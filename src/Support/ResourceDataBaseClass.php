@@ -9,10 +9,6 @@ use PHPStan\Reflection\ReflectionProvider;
 
 use function sprintf;
 
-/**
- * Left unset, the default may be absent from a tree; a class named in the
- * configuration must exist, the default's own name included.
- */
 final class ResourceDataBaseClass
 {
     public const string DEFAULT = 'App\Http\Resources\ResourceData';
