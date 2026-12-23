@@ -224,4 +224,67 @@ final class UnpackedArguments
     {
         CarbonImmutable::create(...$values, ...[$raw]);
     }
+
+    /**
+     * @param array{0: int, 5: string} $shape
+     */
+    public function unpackedShapeWithAGapInItsKeys(array $shape): void
+    {
+        CarbonImmutable::parse(...$shape);
+    }
+
+    /**
+     * @param array{string, ...<int, int>} $lead
+     */
+    public function unpackedAfterAnUnsealedShape(array $lead, string $raw): void
+    {
+        Carbon::createFromLocaleFormat(...$lead, ...[$raw]);
+    }
+
+    /**
+     * @param list<int>                    $first
+     * @param array{int, ...<int, string>} $rest
+     */
+    public function unpackedUnsealedShapeAfterAList(array $first, array $rest): void
+    {
+        Carbon::createFromFormat(...$first, ...$rest);
+    }
+
+    /**
+     * @param list<int> $first
+     */
+    public function unpackedAfterAListAndAShape(array $first, string $raw): void
+    {
+        Carbon::createFromFormat(...$first, ...[5], ...[$raw]);
+    }
+
+    /**
+     * @param array{0: int, 1?: int, 2?: int} $lead
+     */
+    public function unpackedAfterTwoOptionalKeys(array $lead, string $raw): void
+    {
+        Carbon::createFromFormat(...$lead, ...[$raw]);
+    }
+
+    /**
+     * @param list<int>    $first
+     * @param list<string> $rest
+     */
+    public function unpackedListAfterAShapeThatFillsTheSlot(array $first, array $rest): void
+    {
+        CarbonImmutable::parse(...$first, ...[1, 2], ...$rest);
+    }
+
+    /**
+     * @param list<string> $rest
+     */
+    public function unpackedListAfterTheSlotIsFilled(array $rest): void
+    {
+        CarbonImmutable::parse(...[1, 2], ...$rest);
+    }
+
+    public function unpackedStringKeyIsNotAPosition(string $raw): void
+    {
+        Carbon::createFromFormat(...['Y-m-d', 'timezone' => $raw]);
+    }
 }
