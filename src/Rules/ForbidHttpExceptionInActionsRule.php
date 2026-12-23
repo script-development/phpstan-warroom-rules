@@ -46,11 +46,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *
  * Out of scope (deliberately):
  *
- *   - `Illuminate\Validation\ValidationException` — Actions legitimately throw
- *     `new ValidationException($validator)` for stateful / cross-field
- *     validation that cannot live in a static FormRequest. It returns a
- *     structured error bag, not a raw HTTP-layer leak, and is NOT a member of
- *     the Symfony `HttpException` family, so this rule never fires on it.
+ *   - `Illuminate\Validation\ValidationException` — NOT a member of the
+ *     Symfony `HttpException` family, so this rule never fires on it;
+ *     `ForbidValidationExceptionInActionsRule` reports it in an Action.
  *   - Non-`App\Actions\*` namespaces — controllers, FormRequests, exception
  *     renderers, middleware all legitimately raise HTTP-layer exceptions.
  *   - The `abort()` helper family — covered by `ForbidAbortHelperRule`.
