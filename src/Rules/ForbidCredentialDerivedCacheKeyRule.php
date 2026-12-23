@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
 use PhpParser\Node;
+use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\CollectedDataNode;
 use PHPStan\Rules\IdentifierRuleError;
@@ -48,10 +49,13 @@ use function str_starts_with;
  * `CacheKeyTaintCollector` records, per node, candidate reads, assignments,
  * returns, calls and cache operations; this rule solves them over the whole
  * analysed set. A read is a SOURCE when the receiver's TYPE is a model whose
- * resolved cast encrypts the attribute — resolved here, on every run, by
+ * resolved cast encrypts the attribute — resolved here by
  * `ForbidCredentialCastBypassRule`'s declaration walk, so the two rules agree
- * on which column is a credential and a changed `casts()` body is seen without
- * a cold cache. A SINK is the key argument of a call on anything typed as a
+ * on which column is a credential. The files that walk reads are declared to
+ * the result cache, so a changed `casts()` body is seen without a cold cache
+ * also where PHPStan reuses this rule's errors while the collected data is
+ * unchanged (`reuseCollectedDataRuleErrors`, on in bleedingEdge). A SINK is
+ * the key argument of a call on anything typed as a
  * Laravel cache handle (the `Illuminate\Contracts\Cache` / `Illuminate\Cache`
  * families, the `Cache` facade, the `cache()` helper) or on the `RateLimiter`,
  * which stores its counters under the key it is handed: the argument PHP binds
@@ -186,6 +190,9 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     /** @var array<string, true> property slots some analysed code writes */
     private array $written = [];
 
+    /** @var Scope&DependencyTracker */
+    private Scope $scope;
+
     public function __construct(
         private ForbidCredentialCastBypassRule $castReader,
     ) {}
@@ -200,6 +207,7 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
+        $this->scope = $scope;
         $this->parameters = [];
         $this->calls = [];
         $this->values = [];
@@ -357,6 +365,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         [$model, $attribute, $readAt] = explode('|', $candidate, 3);
 
         $label = sprintf('%s::$%s (read at %s)', $model, $attribute, $readAt);
+
+        foreach ($this->castReader->castSourceFilesOf($model) as $file) {
+            $this->scope->trackFileDependency($file);
+        }
 
         if (in_array($attribute, $this->castReader->encryptedAttributesOf($model), true)) {
             return [$label => ['s', $readAt]];
