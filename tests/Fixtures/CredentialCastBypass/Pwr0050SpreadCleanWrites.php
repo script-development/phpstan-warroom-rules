@@ -61,4 +61,70 @@ final class Pwr0050SpreadCleanWrites
     {
         User::query()->incrementOrCreate(attributes: ['password' => 'plaintext'], column: 'votes');
     }
+
+    /**
+     * @param array{}|array{0: string} $head
+     */
+    public function spreadAfterAnEmptyOrOneElementSpread(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param array{}|array{0: array{email: string}} $head
+     */
+    public function modelPathAttributesAfterAnEmptyOrOneElementSpread(array $head): void
+    {
+        User::query()->incrementOrCreate(...$head, ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param array{string}|array{string, int, string} $head
+     */
+    public function spreadAfterLengthsThatSkipThePayloadSlot(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param array{string, int, int, ...<int, array{password: string}>} $arguments
+     */
+    public function unsealedTailPastThePayloadSlot(array $arguments): void
+    {
+        User::query()->where('id', 1)->increment(...$arguments);
+    }
+
+    /**
+     * @param list<string> $head
+     */
+    public function credentialElementPastTheSlotAfterAVariableSpread(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...['votes', 1, 1, ['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param list<string>                                               $head
+     * @param array{string, int, int, ...<int, array{password: string}>} $arguments
+     */
+    public function unsealedTailPastTheSlotAfterAVariableSpread(array $head, array $arguments): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...$arguments);
+    }
+
+    /**
+     * @param list<string>                  $head
+     * @param list<array{password: string}> $tail
+     */
+    public function variableSpreadMovedPastTheSlot(array $head, array $tail): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...['votes', 1, 1], ...$tail);
+    }
+
+    /**
+     * @param array{string, int, int, ...<int, string>} $head
+     */
+    public function spreadAfterAnUnsealedSpreadPastTheSlot(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
+    }
 }

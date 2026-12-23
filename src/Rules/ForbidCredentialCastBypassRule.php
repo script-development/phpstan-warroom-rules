@@ -38,10 +38,12 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
 
+use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
 use function array_reverse;
+use function array_unique;
 use function array_values;
 use function count;
 use function explode;
@@ -807,11 +809,11 @@ final class ForbidCredentialCastBypassRule implements Rule
     {
         $types = [];
         $named = new ConstantStringType($name);
-        // The fewest positions the arguments so far fill, and whether that is
-        // also the most. PHP rejects a positional argument after an unpacked
-        // one, so only a later unpack ever starts at an inexact count.
-        $filled = 0;
-        $exact = true;
+        // Every position the next positional argument may start at, plus the
+        // first of an open run that a spread of unknown length leaves behind.
+        // A start past the slot can no longer reach it and is dropped.
+        $starts = [0];
+        $openFrom = null;
 
         foreach ($node->getArgs() as $argument) {
             if ($argument->name !== null) {
@@ -822,80 +824,112 @@ final class ForbidCredentialCastBypassRule implements Rule
                 continue;
             }
 
+            $type = $scope->getType($argument->value);
+
             if (!$argument->unpack) {
-                if ($filled === $position) {
-                    $types[] = $scope->getType($argument->value);
+                if (in_array($position, $starts, true)) {
+                    $types[] = $type;
                 }
 
-                $filled++;
+                $starts = self::startsUpTo(array_map(static fn(int $start): int => $start + 1, $starts), $position);
 
                 continue;
             }
 
-            $unpacked = $scope->getType($argument->value);
-
-            if (!$unpacked->hasOffsetValueType($named)->no()) {
-                $types[] = $unpacked->getOffsetValueType($named);
+            if (!$type->hasOffsetValueType($named)->no()) {
+                $types[] = $type->getOffsetValueType($named);
             }
 
-            if (!$unpacked->isConstantArray()->yes()) {
-                if ($position >= $filled) {
-                    $types[] = $unpacked->getIterableValueType();
+            if (!$type->isConstantArray()->yes()) {
+                $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
+
+                if ($reach !== []) {
+                    $types[] = $type->getIterableValueType();
+                    $openFrom = min($reach);
                 }
 
-                $exact = false;
+                $starts = [];
 
                 continue;
             }
 
-            $startsExact = $exact;
-            $fewest = null;
+            $nextStarts = [];
+            $nextOpenFrom = [];
 
-            foreach ($unpacked->getConstantArrays() as $array) {
-                [$reaching, $least, $most] = $this->elementsAtPosition($array, $position, $filled, $startsExact);
-                $types = [...$types, ...$reaching];
-                $exact = $exact && $least === $most && ($fewest ?? $least) === $least;
-                $fewest = min($fewest ?? $least, $least);
+            foreach ($type->getConstantArrays() as $array) {
+                foreach ($array->getAllArrays() as $shape) {
+                    [$values, $tail] = $this->positionalElements($shape);
+                    $count = count($values);
+                    $at = static fn(int $offset): array => $shape->isKeyOrderKnown() ? [$values[$offset]] : $values;
+
+                    foreach ($starts as $start) {
+                        if ($position - $start < $count) {
+                            $types = [...$types, ...$at($position - $start)];
+                        } elseif ($tail !== null) {
+                            $types[] = $tail;
+                        }
+
+                        if ($tail === null) {
+                            $nextStarts[] = $start + $count;
+                        } else {
+                            $nextOpenFrom[] = $start + $count;
+                        }
+                    }
+
+                    if ($openFrom === null) {
+                        continue;
+                    }
+
+                    for ($offset = 0; $offset < $count && $openFrom + $offset <= $position; $offset++) {
+                        $types = [...$types, ...$at($offset)];
+                    }
+
+                    if ($tail !== null && $openFrom + $count <= $position) {
+                        $types[] = $tail;
+                    }
+
+                    $nextOpenFrom[] = $openFrom + $count;
+                }
             }
 
-            $filled += $fewest ?? 0;
+            $starts = self::startsUpTo(array_unique($nextStarts), $position);
+            $openFrom = $nextOpenFrom === [] || min($nextOpenFrom) > $position ? null : min($nextOpenFrom);
         }
 
         return $types;
     }
 
     /**
-     * The values of `$array`'s integer-keyed elements that may land on
-     * `$position` when it is unpacked after `$filled` positions, with the
-     * fewest and the most positions it fills. An optional element may be
-     * absent, so every element after it may land one position earlier.
+     * @param array<int> $starts
      *
-     * @return array{0: list<Type>, 1: int, 2: int}
+     * @return array<int>
      */
-    private function elementsAtPosition(ConstantArrayType $array, int $position, int $filled, bool $exact): array
+    private static function startsUpTo(array $starts, int $position): array
     {
-        $reaching = [];
-        $least = 0;
-        $most = 0;
-        $valueTypes = $array->getValueTypes();
+        return array_filter($starts, static fn(int $start): bool => $start <= $position);
+    }
 
-        foreach ($array->getKeyTypes() as $index => $keyType) {
-            if (!$keyType->isInteger()->yes()) {
-                continue;
-            }
+    /**
+     * The values of `$shape`'s integer-keyed elements in element order, and the
+     * value type of an unsealed shape's tail, which may hold any number of
+     * further elements.
+     *
+     * @return array{0: list<Type>, 1: ?Type}
+     */
+    private function positionalElements(ConstantArrayType $shape): array
+    {
+        $values = [];
+        $valueTypes = $shape->getValueTypes();
 
-            if ($filled + $least <= $position && (!$exact || $position <= $filled + $most)) {
-                $reaching[] = $valueTypes[$index];
-            }
-
-            $most++;
-
-            if (!$array->isOptionalKey($index)) {
-                $least++;
+        foreach ($shape->getKeyTypes() as $index => $keyType) {
+            if ($keyType->isInteger()->yes()) {
+                $values[] = $valueTypes[$index];
             }
         }
 
-        return [$reaching, $least, $most];
+        $unsealed = $shape->isUnsealed()->yes() ? $shape->getUnsealedTypes() : null;
+
+        return [$values, $unsealed === null ? null : $unsealed[1]];
     }
 
     /**

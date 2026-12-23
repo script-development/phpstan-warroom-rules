@@ -121,4 +121,79 @@ final class Pwr0050SpreadWrites
     {
         User::query()->where('id', 1)->increment('votes', amount: 1, extra: ['password' => 'plaintext']);
     }
+
+    public function spreadWhoseKeyOrderIsForgotten(bool $reordered): void
+    {
+        $arguments = $reordered ? [2 => ['password' => 'plaintext'], 0 => 'votes', 1 => 1] : [0 => 'votes', 1 => 1, 2 => ['password' => 'plaintext']];
+
+        User::query()->where('id', 1)->increment(...$arguments);
+    }
+
+    /**
+     * @param array{string, ...<int, array{password: string}>} $arguments
+     */
+    public function unsealedTailReachingThePayloadSlot(array $arguments): void
+    {
+        User::query()->where('id', 1)->increment(...$arguments);
+    }
+
+    /**
+     * @param array{string, ...<int, string>} $head
+     */
+    public function spreadAfterAnUnsealedSpread(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param list<string>                                          $head
+     * @param array{string, int, ...<int, array{password: string}>} $arguments
+     */
+    public function unsealedSpreadAfterAVariableSpread(array $head, array $arguments): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...$arguments);
+    }
+
+    /**
+     * @param list<string> $head
+     */
+    public function twoSpreadsAfterAVariableSpread(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...['votes', 1], ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param array{0: string, 1: int, 2?: int} $head
+     */
+    public function spreadAfterASpreadWhoseShorterLengthLands(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param list<string> $head
+     */
+    public function credentialFirstInASpreadAfterAVariableSpread(array $head): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...[['password' => 'plaintext'], 'votes']);
+    }
+
+    /**
+     * @param array{}|array{string, ...<int, string>} $head
+     * @param list<string>                            $middle
+     */
+    public function variableSpreadAfterAnExactAndAnOpenStart(array $head, array $middle): void
+    {
+        User::query()->where('id', 1)->increment(...$head, ...$middle, ...['votes', 1, ['password' => 'plaintext']]);
+    }
+
+    /**
+     * @param list<string> $head
+     */
+    public function unorderedSpreadAfterAVariableSpread(array $head, bool $reordered): void
+    {
+        $arguments = $reordered ? [1 => 'votes', 0 => ['password' => 'plaintext']] : [0 => ['password' => 'plaintext'], 1 => 'votes'];
+
+        User::query()->where('id', 1)->increment(...$head, ...$arguments);
+    }
 }
