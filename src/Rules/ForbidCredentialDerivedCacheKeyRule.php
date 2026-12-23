@@ -4,8 +4,6 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
-use const ARRAY_FILTER_USE_KEY;
-
 use PhpParser\Node;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
@@ -17,7 +15,6 @@ use ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector;
 
 use function array_any;
 use function array_fill_keys;
-use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_reverse;
@@ -492,6 +489,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      */
     private function objectless(array $value): array
     {
+        if ($value[1] === [] && $value[0] === []) {
+            return $value;
+        }
+
         return [$this->cleared($value[0]), $this->markedParameters(self::CLEARED, $value[1])];
     }
 
@@ -526,7 +527,13 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      */
     private function cleared(array $labels): array
     {
-        return array_filter($labels, static fn(string $label): bool => !str_starts_with($label, self::UNKNOWN), ARRAY_FILTER_USE_KEY);
+        foreach (array_keys($labels) as $label) {
+            if (str_starts_with($label, self::UNKNOWN)) {
+                unset($labels[$label]);
+            }
+        }
+
+        return $labels;
     }
 
     /**
@@ -553,6 +560,10 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
      */
     private function markedParameters(string $mark, array $parameters): array
     {
+        if ($parameters === []) {
+            return [];
+        }
+
         $marked = [];
 
         foreach (array_keys($parameters) as $parameter) {
@@ -564,12 +575,12 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
 
     private function mark(string $parameter): string
     {
-        return $parameter === $this->bare($parameter) ? '' : mb_substr($parameter, 0, 2);
+        return ($parameter[1] ?? '') === ':' ? mb_substr($parameter, 0, 2) : '';
     }
 
     private function bare(string $parameter): string
     {
-        return str_starts_with($parameter, self::UNKNOWN) || str_starts_with($parameter, self::CLEARED) ? mb_substr($parameter, 2) : $parameter;
+        return ($parameter[1] ?? '') === ':' ? mb_substr($parameter, 2) : $parameter;
     }
 
     /**
@@ -580,9 +591,12 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
         [$fallback, $callees] = $this->calls[$scopeKey][$callId] ?? [[], []];
         $labels = [];
         $parameters = [];
+        $unanalysed = $callees === [];
 
         foreach ($callees as $callee => $arguments) {
             if (!array_key_exists($callee, $this->parameters)) {
+                $unanalysed = true;
+
                 continue;
             }
 
@@ -590,16 +604,23 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
             $labels += $this->read($returned, 'r', $callee);
 
             foreach (array_keys($dependsOn) as $parameter) {
-                [$argumentLabels, $argumentParameters] = $this->evaluate($arguments[$this->bare($parameter)] ?? [], $scopeKey);
-
                 $mark = $this->mark($parameter);
+                [$argumentLabels, $argumentParameters] = $this->evaluate($arguments[$mark === '' ? $parameter : mb_substr($parameter, 2)] ?? [], $scopeKey);
+
+                if ($mark === '') {
+                    $labels += $argumentLabels;
+                    $parameters += $argumentParameters;
+
+                    continue;
+                }
+
                 $labels += $this->marked($mark, $argumentLabels);
-                $parameters += $mark === '' ? $argumentParameters : $this->markedParameters($mark, $argumentParameters);
+                $parameters += $this->markedParameters($mark, $argumentParameters);
             }
         }
 
         // A dispatch path with no collected body is read from its arguments, whatever the analysed paths return.
-        if ($this->unanalysed($callees)) {
+        if ($unanalysed) {
             [$fallbackLabels, $fallbackParameters] = $this->evaluate($fallback, $scopeKey);
             $labels += $this->unknown($fallbackLabels);
             $parameters += $this->markedParameters(self::UNKNOWN, $fallbackParameters);
