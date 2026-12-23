@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidArrayFillableModelRule` — new rule, identifier `forbidArrayFillableModel.massAssignmentDeclared`. Reports an Eloquent model (`Pivot` and `MorphPivot` included) that declares a `$fillable` or `$guarded` property, or a `#[Fillable]`, `#[Guarded]` or `#[Unguarded]` attribute, in its own body or through a trait it uses, whatever the value. ADR-0019 has a model set every field by name; `fill()` drops a field it may not set. The attributes are matched by resolved class name, so an alias counts; Laravel 12 has none of them, so there only the properties are reported. A parent model in the app's code is reported at its own declaration; one inherited from a vendor class is not. Measured at today's `development` heads with each consumer's own config: emmie 130 models (126 `#[Fillable]`, 2 `#[Unguarded]`, 1 `#[Guarded]`, 1 `$fillable`), lokalekeuze 54 (`#[Fillable]`), kendo 0. Existing models go in the consumer's baseline, which may only get shorter. **Versioning: a new rule — 0.x minor; fires on more code (consumer-impacting).**
+
 ### Changed
 
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.
