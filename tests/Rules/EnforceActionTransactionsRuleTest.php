@@ -77,10 +77,6 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
-    /**
-     * #112. A write on a store a filesystem or cache manager hands
-     * out, or on the cache manager itself, is not a database write.
-     */
     public function testIgnoresWritesOnAStoreAManagerHandsOut(): void
     {
         $this->analyse(
@@ -95,10 +91,6 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
-    /**
-     * An Action that runs inside its caller's transaction passes only when
-     * execute() opens by throwing outside one.
-     */
     public function testAcceptsAnActionThatOpensByRefusingToRunOutsideATransaction(): void
     {
         $this->analyse(
