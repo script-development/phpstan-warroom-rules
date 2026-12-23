@@ -87,6 +87,44 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testIgnoresWritesOnAStoreAManagerHandsOut(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ActionTransactions/Pwr0004StoreWrites.php'],
+            [
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 32],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 74],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 101],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 114],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 128],
+            ],
+        );
+    }
+
+    public function testAcceptsAnActionThatOpensByRefusingToRunOutsideATransaction(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ActionTransactions/Pwr0004TransactionGuards.php'],
+            [
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 83],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 101],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 118],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 135],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 156],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 173],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 190],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 203],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 220],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 233],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 246],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 259],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 276],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 294],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 330],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new EnforceActionTransactionsRule;

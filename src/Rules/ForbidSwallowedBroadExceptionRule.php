@@ -15,11 +15,14 @@ use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Catch_;
+use PhpParser\Node\Stmt\Expression;
+use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\NonAcceptingNeverType;
 use PHPStan\Type\ObjectType;
 use Psr\Log\LoggerInterface;
 
@@ -44,6 +47,13 @@ use function sprintf;
  * A broad catch is silent when its body, nested closures included, contains:
  *
  *   - no `throw` expression,
+ *   - no call typed `never` that always runs — a function, method or static
+ *     method whose declared return type, native or PHPDoc, is `never`, called
+ *     as a statement of the catch body itself or as what it returns. One under
+ *     an `if`, a loop, a ternary, `&&`, `||`, `??` or a `match` arm may not run,
+ *     and neither may a nullsafe call or one inside a closure the catch only
+ *     creates; a generic return that only resolves to `never` (`first([])`)
+ *     was never declared so. None of those counts,
  *   - no reporting call — a call that RESOLVES to the global `report()` /
  *     `report_if()` / `report_unless()` / `logger()` / `info()` helper (a
  *     same-namespace function of that name, or an alias of another function,
@@ -122,6 +132,10 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
             return [];
         }
 
+        if (self::callsNever($node->stmts, $scope)) {
+            return [];
+        }
+
         if ($finder->findFirst($node->stmts, fn(Node $inner): bool => $this->isReportingCall($inner, $scope)) !== null) {
             return [];
         }
@@ -139,6 +153,34 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
                 ->tip('Report it (report($e), Log::…), rethrow it wrapped in a domain exception, or catch the narrow type you expect. A deliberate fail-open (telemetry, the review bus, an error sink) takes an inline PHPStan ignore on ' . self::IDENTIFIER . ' with the reason.')
                 ->build(),
         ];
+    }
+
+    /**
+     * @param array<Node\Stmt> $statements
+     */
+    private static function callsNever(array $statements, Scope $scope): bool
+    {
+        foreach ($statements as $statement) {
+            $expr = match (true) {
+                $statement instanceof Expression, $statement instanceof Return_ => $statement->expr,
+                default => null,
+            };
+
+            if ($expr !== null && self::isNeverCall($expr, $scope)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isNeverCall(Node $node, Scope $scope): bool
+    {
+        if (!$node instanceof FuncCall && !$node instanceof MethodCall && !$node instanceof StaticCall) {
+            return false;
+        }
+
+        return $scope->getType($node) instanceof NonAcceptingNeverType;
     }
 
     private function isReportingCall(Node $node, Scope $scope): bool
