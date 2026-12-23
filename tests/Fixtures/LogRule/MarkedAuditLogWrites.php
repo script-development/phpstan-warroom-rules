@@ -41,4 +41,36 @@ final class MarkedAuditLogWrites
     {
         $log->delete();
     }
+
+    /**
+     * @audit-anonymisation ADR-3garbage
+     */
+    public function anonymiseWithATrailingWord(AuditLog $log): void
+    {
+        $log->update(['actor' => null]);
+    }
+
+    /**
+     * @audit-anonymisation ISMS-0072!
+     */
+    public function anonymiseWithATrailingBang(AuditLog $log): void
+    {
+        $log->update(['actor' => null]);
+    }
+
+    /**
+     * @audit-anonymisation ISMS-0072,
+     */
+    public function anonymiseWithATrailingComma(AuditLog $log): void
+    {
+        $log->update(['actor' => null]);
+    }
+
+    /**
+     * @audit-anonymisation ADR-
+     */
+    public function anonymiseWithAHyphenOnly(AuditLog $log): void
+    {
+        $log->update(['actor' => null]);
+    }
 }

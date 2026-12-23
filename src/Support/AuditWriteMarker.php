@@ -27,7 +27,7 @@ final class AuditWriteMarker
         '@audit-anonymisation' => ['update', 'upsert'],
     ];
 
-    private const string KEY_PATTERN = '/\A[A-Z][A-Z0-9]*-\d/';
+    private const string KEY_PATTERN = '/\A[A-Z][A-Z0-9]*-\d+(?:\s|\z)/';
 
     /**
      * Null when a keyed marker on the enclosing function exempts the call;

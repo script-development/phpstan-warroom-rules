@@ -141,7 +141,7 @@ public function execute(CarbonImmutable $cutoff): void
 }
 ```
 
-`@audit-retention-prune <KEY>` lets the method's `delete()`, `forceDelete()`, `forceDeleteQuietly()`, `destroy()` and `forceDestroy()` stand; `@audit-anonymisation <KEY>` lets its `update()` and `upsert()` stand. Each covers only its own writes, in the marked method and the closures inside it, and `truncate()` is never exempt. KEY is an ADR id or a ticket key, written first after the tag (`ADR-0033`, `ISMS-0072`); a marker without one exempts nothing, and the error says so. For a class that is not a log, ignore the identifier as above instead.
+`@audit-retention-prune <KEY>` lets the method's `delete()`, `forceDelete()`, `forceDeleteQuietly()`, `destroy()` and `forceDestroy()` stand; `@audit-anonymisation <KEY>` lets its `update()` and `upsert()` stand. Each covers only its own writes, in the marked method and the closures inside it, and `truncate()` is never exempt. KEY is an ADR id or a ticket key, written first after the tag and ending at a space or the end of the line (`ADR-0033`, `ISMS-0072`); a marker without one exempts nothing, and the error says so. For a class that is not a log, ignore the identifier as above instead.
 
 ### `EnforceResourceDataValidatorOptInRule` — configurable base class
 

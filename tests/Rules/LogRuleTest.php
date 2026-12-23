@@ -148,6 +148,10 @@ final class LogRuleTest extends RuleTestCase
             [
                 [self::message('Calling delete() on App\Models\AuditLog', self::PRUNE_HINT), 34],
                 [self::message('Calling delete() on App\Models\AuditLog', ' The @audit-retention-prune marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-retention-prune <KEY>`.'), 42],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 50],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 58],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 66],
+                [self::message('Calling update() on App\Models\AuditLog', ' The @audit-anonymisation marker on this method names no ADR or ticket key, so it exempts nothing: write `@audit-anonymisation <KEY>`.'), 74],
             ],
         );
     }

@@ -78,4 +78,36 @@ final class MarkedLogTableWrites
         $this->markedHelper();
         DB::table('audit_logs')->where('id', 1)->delete();
     }
+
+    /**
+     * @audit-retention-prune ADR-3garbage
+     */
+    public function pruneWithATrailingWord(): void
+    {
+        DB::table('audit_logs')->where('id', 1)->delete();
+    }
+
+    /**
+     * @audit-retention-prune ISMS-0072!
+     */
+    public function pruneWithATrailingBang(): void
+    {
+        DB::table('audit_logs')->where('id', 1)->delete();
+    }
+
+    /**
+     * @audit-retention-prune ISMS-0072,
+     */
+    public function pruneWithATrailingComma(): void
+    {
+        DB::table('audit_logs')->where('id', 1)->delete();
+    }
+
+    /**
+     * @audit-retention-prune ADR-
+     */
+    public function pruneWithAHyphenOnly(): void
+    {
+        DB::table('audit_logs')->where('id', 1)->delete();
+    }
 }

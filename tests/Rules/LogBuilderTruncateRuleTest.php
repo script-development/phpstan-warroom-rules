@@ -143,6 +143,10 @@ final class LogBuilderTruncateRuleTest extends RuleTestCase
                 [self::message("Calling update() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-anonymisation', '@audit-anonymisation')), 60],
                 [self::message("Calling delete() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-retention-prune', '@audit-retention-prune')), 68],
                 [self::message("Calling delete() on table 'audit_logs'", self::PRUNE_HINT), 79],
+                [self::message("Calling delete() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-retention-prune', '@audit-retention-prune')), 87],
+                [self::message("Calling delete() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-retention-prune', '@audit-retention-prune')), 95],
+                [self::message("Calling delete() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-retention-prune', '@audit-retention-prune')), 103],
+                [self::message("Calling delete() on table 'audit_logs'", sprintf(self::KEYLESS_HINT, '@audit-retention-prune', '@audit-retention-prune')), 111],
             ],
         );
     }
