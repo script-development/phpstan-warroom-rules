@@ -111,7 +111,7 @@ final class ForbidArrayFillableModelRule implements Rule
 
         foreach ($declarations as $declaration) {
             $errors[] = RuleErrorBuilder::message(sprintf(
-                '%s declares %s, which lets fill() set its fields from an array. Set each field by name; an existing model goes in the baseline (ADR-0019).',
+                '%s declares %s, which sets how fill() mass-assigns its fields. Set each field by name; an existing model goes in the baseline (ADR-0019).',
                 $classReflection->getName(),
                 $declaration,
             ))

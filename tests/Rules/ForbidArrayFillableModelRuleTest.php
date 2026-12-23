@@ -15,7 +15,7 @@ use function sprintf;
  */
 final class ForbidArrayFillableModelRuleTest extends RuleTestCase
 {
-    private const string MESSAGE = 'App\Models\ArrayFillableModel\%s declares %s, which lets fill() set its fields from an array. Set each field by name; an existing model goes in the baseline (ADR-0019).';
+    private const string MESSAGE = 'App\Models\ArrayFillableModel\%s declares %s, which sets how fill() mass-assigns its fields. Set each field by name; an existing model goes in the baseline (ADR-0019).';
 
     public function testFillablePropertyIsReported(): void
     {
