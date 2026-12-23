@@ -6,6 +6,7 @@ namespace ScriptDevelopment\PhpstanWarroomRules\DeadCode;
 
 use Illuminate\Routing\Route;
 use PhpParser\Node;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
@@ -111,17 +112,7 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
      */
     private function boundModels(string $parameter, MethodCall $can, Scope $scope): array
     {
-        $route = $can->var;
-
-        while ($route instanceof MethodCall && !$this->isRouteDefinition($route)) {
-            $route = $route->var;
-        }
-
-        if (!($route instanceof MethodCall || $route instanceof StaticCall) || !$this->isRouteDefinition($route)) {
-            return [];
-        }
-
-        $action = $route->getArgs()[self::ACTION_ARGUMENT[$route->name->toLowerString()]] ?? null;
+        $action = $this->routeAction($can);
 
         if ($action === null) {
             return [];
@@ -151,11 +142,19 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
     }
 
     /**
-     * @phpstan-assert-if-true Identifier $call->name
+     * The action of the route definition that the chain under `->can()` starts from.
      */
-    private function isRouteDefinition(MethodCall|StaticCall $call): bool
+    private function routeAction(MethodCall $can): ?Arg
     {
-        return $call->name instanceof Identifier && isset(self::ACTION_ARGUMENT[$call->name->toLowerString()]);
+        for ($call = $can->var; $call instanceof MethodCall || $call instanceof StaticCall; $call = $call instanceof MethodCall ? $call->var : null) {
+            $position = $call->name instanceof Identifier ? self::ACTION_ARGUMENT[$call->name->toLowerString()] ?? null : null;
+
+            if ($position !== null) {
+                return $call->getArgs()[$position] ?? null;
+            }
+        }
+
+        return null;
     }
 
     /**
