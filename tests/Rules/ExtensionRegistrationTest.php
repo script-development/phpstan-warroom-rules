@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use PhpParser\NodeVisitor;
 use PHPStan\Collectors\Collector;
 use PHPStan\DependencyInjection\NeonAdapter;
 use PHPStan\Rules\Rule;
@@ -47,6 +48,7 @@ final class ExtensionRegistrationTest extends TestCase
         Rule::class => 'phpstan.rules.rule',
         Collector::class => 'phpstan.collector',
         DynamicMethodReturnTypeExtension::class => 'phpstan.broker.dynamicMethodReturnTypeExtension',
+        NodeVisitor::class => 'phpstan.parser.richParserNodeVisitor',
     ];
 
     /** @var list<class-string> */
