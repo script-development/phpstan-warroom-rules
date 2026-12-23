@@ -128,6 +128,8 @@ parameters:
     resourceDataBaseClass: 'App\Resources\BaseResource'
 ```
 
+An override that names no class stops analysis. The default, where a tree lacks it, leaves the rule silent.
+
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching — a class named `ResourceData` in an unrelated namespace will not be matched. Compliant call shapes are `self::validateRelationsLoaded($model)`, `static::validateRelationsLoaded($model)`, and `$this->validateRelationsLoaded($model)` — the production base method is `protected static`, but the instance form is also accepted for compatibility with the source-of-truth Pest arch test's permissive matcher. Empty-array constants (`EAGER_LOAD_COUNT = []`) do not fire — they are no-ops.
 
 ### `EnforceFormRequestToDtoRule` — configurable base class + exemptions
@@ -138,6 +140,8 @@ The rule scopes to concrete classes extending `Illuminate\Foundation\Http\FormRe
 parameters:
     formRequestBaseClass: 'App\Http\Requests\BaseFormRequest'
 ```
+
+An override that names no class stops analysis. The default, where a tree lacks it, leaves the rule silent.
 
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching. Abstract classes never fire — a per-territory abstract `BaseFormRequest` intermediate is exempt by shape, not by name. A `toDto()` or `toDtos()` declared on a parent class or provided by a trait satisfies the contract (mirroring the source-of-truth entreezuil Pest arch test's `method_exists()` matcher).
 

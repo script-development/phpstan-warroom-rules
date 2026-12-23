@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
 use Illuminate\Foundation\Http\FormRequest;
+use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
@@ -106,7 +107,11 @@ final class EnforceFormRequestToDtoRule implements Rule
         private ReflectionProvider $reflectionProvider,
         private string $formRequestBaseClass = FormRequest::class,
         private array $exemptClasses = [],
-    ) {}
+    ) {
+        if ($formRequestBaseClass !== FormRequest::class && !$reflectionProvider->hasClass($formRequestBaseClass)) {
+            throw new InvalidArgumentException(sprintf("formRequestBaseClass '%s' names no class. A base that does not exist switches the rule off, so it is refused rather than skipped.", $formRequestBaseClass));
+        }
+    }
 
     public function getNodeType(): string
     {

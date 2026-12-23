@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `resourceDataBaseClass` and `formRequestBaseClass`: an override that names no class now stops analysis, where it used to switch `EnforceResourceDataValidatorOptInRule` or `EnforceFormRequestToDtoRule` off without a word. The shipped default is unchanged: a tree that lacks it leaves the rule silent. Checked on 2026-12-23 at each consumer's `development` head: none of emmie, kendo or lokalekeuze overrides either option, and none was found affected. **Versioning:** 0.x minor.
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.
 - `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.
 - `release.yml`: before the GitHub release, the release job fails when `[Unreleased]` still has content, or when the tag is not on the commit that brought the version's heading onto `main` (read on `main`'s first-parent line, since a release is tagged on its PR's merge commit). `CLAUDE.md`'s release process says to tag with `git tag -a`. **Versioning:** none.

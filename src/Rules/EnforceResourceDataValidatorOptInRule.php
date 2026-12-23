@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 
+use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
@@ -69,6 +70,8 @@ use function sprintf;
  */
 final class EnforceResourceDataValidatorOptInRule implements Rule
 {
+    private const string DEFAULT_BASE_CLASS = 'App\Http\Resources\ResourceData';
+
     private const array TARGET_CONSTANTS = [
         'EAGER_LOAD_COUNT',
         'EAGER_LOAD_SUM',
@@ -79,8 +82,12 @@ final class EnforceResourceDataValidatorOptInRule implements Rule
 
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $resourceDataBaseClass = 'App\Http\Resources\ResourceData',
-    ) {}
+        private string $resourceDataBaseClass = self::DEFAULT_BASE_CLASS,
+    ) {
+        if ($resourceDataBaseClass !== self::DEFAULT_BASE_CLASS && !$reflectionProvider->hasClass($resourceDataBaseClass)) {
+            throw new InvalidArgumentException(sprintf("resourceDataBaseClass '%s' names no class. A base that does not exist switches the rule off, so it is refused rather than skipped.", $resourceDataBaseClass));
+        }
+    }
 
     public function getNodeType(): string
     {

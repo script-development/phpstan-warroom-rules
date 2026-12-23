@@ -14,7 +14,8 @@ parameters:
     # `phpstan.neon` if a territory ships the base under a different FQCN.
     # NOTE: single backslashes — NEON only unescapes `\\` inside DOUBLE quotes;
     # in single quotes (and unquoted) `\\` stays two literal characters, which
-    # decodes to a class name that matches nothing and silently no-ops the rule.
+    # decodes to a class name that matches nothing: as the default it silently
+    # no-ops the rule, and as a consumer override it stops analysis.
     resourceDataBaseClass: 'App\Http\Resources\ResourceData'
 
     # `EnforceFormRequestToDtoRule`: FQCN of the FormRequest base class.
