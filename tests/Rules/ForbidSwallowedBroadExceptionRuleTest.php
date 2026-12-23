@@ -75,6 +75,25 @@ final class ForbidSwallowedBroadExceptionRuleTest extends RuleTestCase
         );
     }
 
+    public function testACallTypedNeverHandlesTheFailureUnlessItMayNotRun(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/SwallowedBroadException/Pwr0004NeverCalls.php'],
+            [
+                [self::message('Catch of Throwable'), 56, self::TIP],
+                [self::message('Catch of Throwable'), 65, self::TIP],
+                [self::message('Catch of Throwable'), 74, self::TIP],
+                [self::message('Catch of Throwable'), 83, self::TIP],
+                [self::message('Catch of Throwable'), 94, self::TIP],
+                [self::message('Catch of Throwable'), 103, self::TIP],
+                [self::message('Catch of Throwable'), 128, self::TIP],
+                [self::message('Catch of Throwable'), 139, self::TIP],
+                [self::message('Catch of Throwable'), 148, self::TIP],
+                [self::message('Catch of Throwable'), 168, self::TIP],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidSwallowedBroadExceptionRule(self::createReflectionProvider());
