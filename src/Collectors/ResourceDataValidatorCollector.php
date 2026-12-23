@@ -24,11 +24,11 @@ use function is_array;
 
 /**
  * Records, for `EnforceResourceDataValidatorOptInRule`, each class that
- * declares a final method calling `validateRelationsLoaded()`, and each class
+ * declares a final `from()` calling `validateRelationsLoaded()`, and each class
  * the rule reports unless one of its ancestors is such a class.
  *
  * @phpstan-type Candidate array{constants: list<string>, ancestors: list<string>, line: int}
- * @phpstan-type Collected array{class: string, validatesInFinalMethod: bool, candidate: Candidate|null}
+ * @phpstan-type Collected array{class: string, validatesInFinalFrom: bool, candidate: Candidate|null}
  *
  * @implements Collector<InClassNode, Collected>
  */
@@ -42,6 +42,9 @@ final class ResourceDataValidatorCollector implements Collector
 
     /** `validateRelationsLoaded`, lower-case because the call is matched folded. */
     private const string VALIDATOR_METHOD_NAME = 'validaterelationsloaded';
+
+    /** `from`, lower-case because the method name is matched folded. */
+    private const string FACTORY_METHOD_NAME = 'from';
 
     public function __construct(
         private ReflectionProvider $reflectionProvider,
@@ -62,16 +65,16 @@ final class ResourceDataValidatorCollector implements Collector
         }
 
         $classReflection = $node->getClassReflection();
-        $validatesInFinalMethod = $this->callsValidator($classNode, finalOnly: true);
+        $validatesInFinalFrom = $this->callsValidator($classNode, finalFromOnly: true);
         $candidate = $this->candidate($classNode, $classReflection);
 
-        if (!$validatesInFinalMethod && $candidate === null) {
+        if (!$validatesInFinalFrom && $candidate === null) {
             return null;
         }
 
         return [
             'class' => $classReflection->getName(),
-            'validatesInFinalMethod' => $validatesInFinalMethod,
+            'validatesInFinalFrom' => $validatesInFinalFrom,
             'candidate' => $candidate,
         ];
     }
@@ -87,7 +90,7 @@ final class ResourceDataValidatorCollector implements Collector
 
         $constants = $this->declaredAggregateConstants($classNode);
 
-        if ($constants === [] || $this->callsValidator($classNode, finalOnly: false)) {
+        if ($constants === [] || $this->callsValidator($classNode, finalFromOnly: false)) {
             return null;
         }
 
@@ -186,13 +189,13 @@ final class ResourceDataValidatorCollector implements Collector
     }
 
     /**
-     * Walks every method in the class body, or only its final ones, looking
+     * Walks every method in the class body, or only a final `from()`, looking
      * for a method-call or static-call to `validateRelationsLoaded`. Only the
      * call's *name* is checked — any receiver shape (`self::`, `static::`,
      * `$this->`, `parent::`, `Foo::`) suffices, mirroring the source-of-truth
      * kendo arch test's permissive matcher.
      */
-    private function callsValidator(Class_ $node, bool $finalOnly): bool
+    private function callsValidator(Class_ $node, bool $finalFromOnly): bool
     {
         $found = false;
 
@@ -201,7 +204,7 @@ final class ResourceDataValidatorCollector implements Collector
                 continue;
             }
 
-            if ($stmt->stmts === null || ($finalOnly && !$stmt->isFinal())) {
+            if ($stmt->stmts === null || ($finalFromOnly && (!$stmt->isFinal() || $stmt->name->toLowerString() !== self::FACTORY_METHOD_NAME))) {
                 continue;
             }
 

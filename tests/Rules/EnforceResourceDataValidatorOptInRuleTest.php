@@ -268,6 +268,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             [
                 [self::message('App\Http\Resources\Layers\BehindAnOverridableLayer', 'EAGER_LOAD'), 35],
                 [self::message('App\Http\Resources\Layers\BehindAFinalLayerThatNeverValidates', 'EAGER_LOAD'), 50],
+                [self::message('App\Http\Resources\Layers\BehindAFinalHelperLayer', 'EAGER_LOAD'), 68],
             ],
         );
     }

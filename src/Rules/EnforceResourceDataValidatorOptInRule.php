@@ -44,10 +44,12 @@ use function sprintf;
  *   3. Class body does NOT contain a method-call or static-call with name
  *      `validateRelationsLoaded` anywhere in any method (recursive walk).
  *   4. No ancestor, up to and including the configured base, declares a
- *      final method whose body makes that call: a base whose final `from()`
+ *      final `from()` whose body makes that call: a base whose final `from()`
  *      calls a private validator validates every subclass, which can
- *      neither override `from()` nor call the validator itself. An ancestor
- *      outside the analysed paths is not read, so its subclasses are reported.
+ *      neither override `from()` nor call the validator itself. Another final
+ *      method that makes the call does not count, since `from()` need not
+ *      call it. An ancestor outside the analysed paths is not read, so its
+ *      subclasses are reported.
  *
  * Compliant call shapes (any one suffices):
  *   - `self::validateRelationsLoaded($model);`
@@ -78,7 +80,7 @@ final class EnforceResourceDataValidatorOptInRule implements Rule
 
         foreach ($collected as $classes) {
             foreach ($classes as $class) {
-                if ($class['validatesInFinalMethod']) {
+                if ($class['validatesInFinalFrom']) {
                     $validating[$class['class']] = true;
                 }
             }
