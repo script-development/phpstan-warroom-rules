@@ -32,6 +32,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\Constant\ConstantArrayType;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
@@ -49,6 +50,7 @@ use function in_array;
 use function is_array;
 use function is_string;
 use function mb_ltrim;
+use function min;
 use function sprintf;
 use function strcasecmp;
 
@@ -772,14 +774,10 @@ final class ForbidCredentialCastBypassRule implements Rule
         $seen = [];
 
         foreach ($payloadSlots as [$name, $position]) {
-            $argument = $this->argumentAt($node, $name, $position);
-
-            if ($argument === null) {
-                continue;
-            }
-
-            foreach ($this->constantArrayKeys($scope->getType($argument->value)) as $column) {
-                $seen[$column] = true;
+            foreach ($this->slotTypes($node, $scope, $name, $position) as $type) {
+                foreach ($this->constantArrayKeys($type) as $column) {
+                    $seen[$column] = true;
+                }
             }
         }
 
@@ -787,7 +785,8 @@ final class ForbidCredentialCastBypassRule implements Rule
     }
 
     /**
-     * One argument, addressed by NAME first and by position second.
+     * The types that may reach one payload slot, addressed by NAME and by
+     * position.
      *
      * A named argument does not sit at its parameter's position:
      * `increment('votes', extra: [...])` puts the payload at index 1, so reading
@@ -796,27 +795,107 @@ final class ForbidCredentialCastBypassRule implements Rule
      * false-negative generator on every verb here — and on the increment family
      * especially, whose payload is the THIRD parameter and whose second
      * (`$amount`) has a default worth skipping.
+     *
+     * An unpacked argument is one `Arg` whose value fills as many parameters as
+     * it has elements, so the slot's type comes from inside it: a string key
+     * names a parameter, and integer keys fill positions in ELEMENT ORDER,
+     * whatever their values, because PHP renumbers them when it unpacks.
+     *
+     * @return list<Type>
      */
-    private function argumentAt(MethodCall $node, string $name, int $position): ?Node\Arg
+    private function slotTypes(MethodCall $node, Scope $scope, string $name, int $position): array
     {
-        foreach ($node->args as $argument) {
-            if (
-                $argument instanceof Node\Arg
-                && $argument->name instanceof Identifier
-                && $argument->name->toString() === $name
-            ) {
-                return $argument;
+        $types = [];
+        $named = new ConstantStringType($name);
+        // The fewest positions the arguments so far fill, and whether that is
+        // also the most. PHP rejects a positional argument after an unpacked
+        // one, so only a later unpack ever starts at an inexact count.
+        $filled = 0;
+        $exact = true;
+
+        foreach ($node->getArgs() as $argument) {
+            if ($argument->name !== null) {
+                if ($argument->name->toString() === $name) {
+                    $types[] = $scope->getType($argument->value);
+                }
+
+                continue;
+            }
+
+            if (!$argument->unpack) {
+                if ($filled === $position) {
+                    $types[] = $scope->getType($argument->value);
+                }
+
+                $filled++;
+
+                continue;
+            }
+
+            $unpacked = $scope->getType($argument->value);
+
+            if (!$unpacked->hasOffsetValueType($named)->no()) {
+                $types[] = $unpacked->getOffsetValueType($named);
+            }
+
+            if (!$unpacked->isConstantArray()->yes()) {
+                if ($position >= $filled) {
+                    $types[] = $unpacked->getIterableValueType();
+                }
+
+                $exact = false;
+
+                continue;
+            }
+
+            $startsExact = $exact;
+            $fewest = null;
+
+            foreach ($unpacked->getConstantArrays() as $array) {
+                [$reaching, $least, $most] = $this->elementsAtPosition($array, $position, $filled, $startsExact);
+                $types = [...$types, ...$reaching];
+                $exact = $exact && $least === $most && ($fewest ?? $least) === $least;
+                $fewest = min($fewest ?? $least, $least);
+            }
+
+            $filled += $fewest ?? 0;
+        }
+
+        return $types;
+    }
+
+    /**
+     * The values of `$array`'s integer-keyed elements that may land on
+     * `$position` when it is unpacked after `$filled` positions, with the
+     * fewest and the most positions it fills. An optional element may be
+     * absent, so every element after it may land one position earlier.
+     *
+     * @return array{0: list<Type>, 1: int, 2: int}
+     */
+    private function elementsAtPosition(ConstantArrayType $array, int $position, int $filled, bool $exact): array
+    {
+        $reaching = [];
+        $least = 0;
+        $most = 0;
+        $valueTypes = $array->getValueTypes();
+
+        foreach ($array->getKeyTypes() as $index => $keyType) {
+            if (!$keyType->isInteger()->yes()) {
+                continue;
+            }
+
+            if ($filled + $least <= $position && (!$exact || $position <= $filled + $most)) {
+                $reaching[] = $valueTypes[$index];
+            }
+
+            $most++;
+
+            if (!$array->isOptionalKey($index)) {
+                $least++;
             }
         }
 
-        // PHP requires every positional argument before the first named one, so
-        // positional slots are contiguous from zero and this index is only
-        // meaningful when the argument sitting there is itself positional.
-        // Checking the slot rather than refusing whenever ANY argument is named
-        // keeps `upsert($values, uniqueBy: […])` covered.
-        $argument = $node->args[$position] ?? null;
-
-        return $argument instanceof Node\Arg && $argument->name === null ? $argument : null;
+        return [$reaching, $least, $most];
     }
 
     /**
