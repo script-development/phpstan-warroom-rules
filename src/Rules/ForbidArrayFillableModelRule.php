@@ -49,10 +49,8 @@ use function str_starts_with;
  * attributes of a model's direct traits too). A parent model in the app's code
  * is reported at its own declaration, so its children are not reported again.
  * A model that declares none of the five itself is reported for the nearest
- * vendor parent that does, such as Cashier's `Subscription` with its
- * `$guarded = []`: no declaration in the app's code would surface it. Laravel's
- * own `Illuminate\Database\Eloquent` classes are never reported, so the
- * framework's defaults and `Pivot`'s `$guarded = []` stay silent.
+ * vendor parent that does. Laravel's own `Illuminate\Database\Eloquent`
+ * classes are never reported, so `Pivot`'s `$guarded = []` stays silent.
  *
  * Doctrine source: ADR-0019 (Explicit Model Hydration).
  *
@@ -149,10 +147,8 @@ final class ForbidArrayFillableModelRule implements Rule
     }
 
     /**
-     * Laravel reads a property from the nearest class that declares it, and an
-     * attribute from the nearest parent or parent's trait that carries it, so
-     * the walk stops at the first parent that declares one: a parent in the
-     * app's code is reported at its own declaration.
+     * Stops at the first parent that declares one, as Laravel reads the
+     * nearest declaration.
      *
      * @return list<string>
      */
@@ -186,9 +182,8 @@ final class ForbidArrayFillableModelRule implements Rule
     }
 
     /**
-     * A class whose file sits in a `vendor/` folder the model's own file is
-     * not in. Comparing the folder, not only the segment, keeps an app checked
-     * out under some `vendor/` path from counting its own classes as vendor.
+     * Compares the folder, not only the segment, so an app checked out under
+     * some `vendor/` path does not count its own classes as vendor.
      */
     private function isVendorClassOf(ClassReflection $parent, ClassReflection $model): bool
     {
