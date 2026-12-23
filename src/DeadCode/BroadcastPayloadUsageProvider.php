@@ -44,7 +44,7 @@ final class BroadcastPayloadUsageProvider implements MemberUsageProvider
         foreach ($event->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
             $usages[] = new ClassPropertyUsage(
                 UsageOrigin::createVirtual($this, VirtualUsageData::withNote('Broadcast payload property')),
-                new ClassPropertyRef($property->getDeclaringClass()->getName(), $property->getName(), possibleDescendant: false),
+                new ClassPropertyRef($event->getName(), $property->getName(), possibleDescendant: false),
                 AccessType::READ,
             );
         }
