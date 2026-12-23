@@ -256,8 +256,6 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
      */
     private ?ForbidCredentialCastBypassRule $ruleOverride = null;
 
-    // ---------------------------------------------------------------- RED ---
-
     public function testHashedCastColumnInBuilderUpdateIsFlagged(): void
     {
         $this->analyse([self::BUILDER_WRITES], [
@@ -361,8 +359,6 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
             [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 23],
         ]);
     }
-
-    // -------------------------------------------------------------- GREEN ---
 
     public function testModelPathAndNonCredentialWritesAreClean(): void
     {
@@ -714,8 +710,6 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
         ]);
     }
 
-    // ------------------------------------------------- DECLARATION SHAPES ---
-
     /**
      * The rule's cast map must equal the one PHP and Laravel would actually
      * build, for every shape a consumer model can declare casts in. Nothing here
@@ -910,8 +904,6 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
             );
         }
     }
-
-    // ---------------------------------------------------------- DENOMINATOR ---
 
     /**
      * § Null-Result corollary 1 — the green fixtures above report zero both when
