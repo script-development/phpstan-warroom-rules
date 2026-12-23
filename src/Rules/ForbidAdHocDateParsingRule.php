@@ -541,9 +541,6 @@ final class ForbidAdHocDateParsingRule implements Rule
                 continue;
             }
 
-            // A Traversable has neither an order the analyser knows nor a
-            // length, so nothing can be said about which value lands where:
-            // the read stops, as it does on a dynamic class expression.
             if ($type->isArray()->no()) {
                 break;
             }
@@ -627,7 +624,7 @@ final class ForbidAdHocDateParsingRule implements Rule
     }
 
     /**
-     * The values an unpacked shape passes by position, in its key order.
+     * The values an unpacked shape passes by position, in its element order.
      *
      * @return list<Type>
      */
