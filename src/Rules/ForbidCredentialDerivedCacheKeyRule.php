@@ -156,7 +156,8 @@ final class ForbidCredentialDerivedCacheKeyRule implements Rule
     /** Each half a local keeps apart => the prefix of its slot; no PHP variable name can start with one. */
     private const array LOCAL_SLOTS = ['v' => '', 'k' => '@keys:', 'e' => '@values:', 'i' => '@index:'];
 
-    private const int PATH_CAP = 8;
+    /** Places a path prints between its ends; the longest one met on a consumer app had 16, through the shared heap slot in its middle. */
+    private const int PATH_CAP = 20;
 
     /** @var array<string, array<string, true>> scope => parameter names, for every analysed method */
     private array $parameters = [];

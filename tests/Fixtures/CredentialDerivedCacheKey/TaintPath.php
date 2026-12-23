@@ -65,8 +65,20 @@ final readonly class TaintPath
         $a7 = $a6;
         $a8 = $a7;
         $a9 = $a8;
+        $a10 = $a9;
+        $a11 = $a10;
+        $a12 = $a11;
+        $a13 = $a12;
+        $a14 = $a13;
+        $a15 = $a14;
+        $a16 = $a15;
+        $a17 = $a16;
+        $a18 = $a17;
+        $a19 = $a18;
+        $a20 = $a19;
+        $a21 = $a20;
 
-        return $this->cache->get($a9);
+        return $this->cache->get($a21);
     }
 
     public function elidesTheMiddleOfAPathPastTheCap(Vault $vault): mixed
@@ -82,8 +94,20 @@ final readonly class TaintPath
         $a9 = $a8;
         $a10 = $a9;
         $a11 = $a10;
+        $a12 = $a11;
+        $a13 = $a12;
+        $a14 = $a13;
+        $a15 = $a14;
+        $a16 = $a15;
+        $a17 = $a16;
+        $a18 = $a17;
+        $a19 = $a18;
+        $a20 = $a19;
+        $a21 = $a20;
+        $a22 = $a21;
+        $a23 = $a22;
 
-        return $this->cache->get($a11);
+        return $this->cache->get($a23);
     }
 }
 

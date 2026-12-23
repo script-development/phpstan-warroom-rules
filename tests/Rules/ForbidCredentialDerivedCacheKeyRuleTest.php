@@ -20,6 +20,7 @@ use function count;
 use function file_get_contents;
 use function implode;
 use function preg_match_all;
+use function range;
 use function sort;
 use function sprintf;
 
@@ -301,10 +302,10 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('get', $file, 20), 22],
             [self::message('get', $file, 27, self::path($file, 27, 28, 30)), 30],
             [self::message('get', $file, 35, self::path($file, 35, 36, 38)), 38],
-            [self::message('get', $file, 43, self::path($file, 43, 96, 101, 45)), 45],
+            [self::message('get', $file, 43, self::path($file, 43, 120, 125, 45)), 45],
             [sprintf(self::MESSAGE, 'get', 'App\CredentialDerivedCacheKey\Models\Ledger::$iban (read at TaintPath.php:51), ' . self::VAULT_KEY . ' (read at TaintPath.php:50)') . ' Path: ' . self::path($file, 51, 52, 54) . '; ' . self::path($file, 50, 52, 54) . '.', 54],
-            [self::message('get', $file, 59, self::path($file, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69)), 69],
-            [self::message('get', $file, 74, self::path($file, 74, 75, 76, 77, 78) . ' -> ... -> ' . self::path($file, 81, 82, 83, 84, 86)), 86],
+            [self::message('get', $file, 59, self::path($file, 59, ...range(60, 79), ...[81])), 81],
+            [self::message('get', $file, 86, self::path($file, 86, ...range(87, 96)) . ' -> ... -> ' . self::path($file, ...range(99, 108), ...[110])), 110],
         ]);
     }
 
