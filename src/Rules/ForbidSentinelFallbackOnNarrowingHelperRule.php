@@ -126,6 +126,11 @@ use function var_export;
  * naming the `forbidSentinelFallbackOnNarrowingHelper.sentinelFallback`
  * identifier.
  *
+ * A second residual false positive: a default for an input that validation
+ * upstream already made absent-or-valid (`whole($validated['per_page'] ?? null)
+ * ?? DEFAULT_PER_PAGE`). The validation is invisible here, and the same call on
+ * unvalidated input hides a failure, so it takes the same inline ignore.
+ *
  * A helper listed in `narrowingHelperNullMeansAbsent` (`FQCN::method`, by its
  * declaring class) returns null only for an absent value and throws on
  * unreadable input, so its fallbacks are not reported.
