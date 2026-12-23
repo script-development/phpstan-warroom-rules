@@ -86,13 +86,7 @@ final class ForbidArrayFillableModelRule implements Rule
         $declarations = [];
 
         foreach (self::PROPERTIES as $property) {
-            if (!$classReflection->hasNativeProperty($property)) {
-                continue;
-            }
-
-            $reflection = $classReflection->getNativeProperty($property);
-
-            if ($reflection->getDeclaringClass()->getName() === $classReflection->getName() && $reflection->getDeclaringTrait() === null) {
+            if ($classReflection->getNativeProperty($property)->getDeclaringClass()->getName() === $classReflection->getName()) {
                 $declarations[] = '$' . $property;
             }
         }
