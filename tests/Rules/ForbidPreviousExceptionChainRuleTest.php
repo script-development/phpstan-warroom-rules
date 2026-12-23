@@ -23,12 +23,12 @@ final class ForbidPreviousExceptionChainRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../Fixtures/PreviousExceptionChain/Clients.php'],
             [
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 22, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 27, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 32, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 39, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 44, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ReorderedException'), 49, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 20, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 25, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 30, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 37, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 42, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ReorderedException'), 47, self::TIP],
             ],
         );
     }

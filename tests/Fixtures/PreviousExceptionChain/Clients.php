@@ -11,8 +11,6 @@ use App\Exceptions\PreviousChain\ThreeFieldException;
 use Throwable;
 
 /**
- * Wraps an API that returns personal data.
- *
  * @no-previous-chain
  */
 class MarkedClient
