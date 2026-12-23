@@ -6,10 +6,6 @@ namespace App\Models\CredentialCastBypass;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Starts with no credential cast; the result-cache test adds one to a copy
- * between two runs.
- */
 class ResultCacheUser extends Model
 {
     /**

@@ -7,14 +7,17 @@ namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 use const PHP_BINARY;
 
 use FilesystemIterator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
+use function basename;
 use function copy;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function glob;
 use function is_array;
 use function json_decode;
 use function mkdir;
@@ -29,8 +32,8 @@ use function unlink;
 
 /**
  * A `RuleTestCase` analyses without PHPStan's result cache, so this test runs
- * the `phpstan` binary on a copy of two fixtures with a `tmpDir` of its own:
- * the model is edited between two runs and the write site is not.
+ * the `phpstan` binary on a copy of the fixtures with a `tmpDir` of its own:
+ * a cast declaration is edited between two runs and the write site is not.
  */
 final class ForbidCredentialCastBypassResultCacheTest extends TestCase
 {
@@ -38,7 +41,7 @@ final class ForbidCredentialCastBypassResultCacheTest extends TestCase
 
     private const string NAME_CAST = "'name' => 'string',";
 
-    private const string REPORTED = '13 forbidCredentialCastBypass.castBypassedByBuilderWrite';
+    private const string IDENTIFIER = 'forbidCredentialCastBypass.castBypassedByBuilderWrite';
 
     private string $dir;
 
@@ -47,8 +50,8 @@ final class ForbidCredentialCastBypassResultCacheTest extends TestCase
         $this->dir = sys_get_temp_dir() . '/' . uniqid('cast-bypass-result-cache-', true);
         mkdir($this->dir . '/src', 0o777, true);
 
-        foreach (['ResultCacheUser.php', 'ResultCacheWrites.php'] as $fixture) {
-            copy(self::FIXTURES . $fixture, $this->dir . '/src/' . $fixture);
+        foreach (glob(self::FIXTURES . 'ResultCache*.php') ?: [] as $fixture) {
+            copy($fixture, $this->dir . '/src/' . basename($fixture));
         }
 
         file_put_contents($this->dir . '/phpstan.neon', sprintf(
@@ -71,25 +74,40 @@ final class ForbidCredentialCastBypassResultCacheTest extends TestCase
         rmdir($this->dir);
     }
 
-    public function testACredentialCastAddedToTheModelIsReportedAtAnUnchangedWriteSiteFromAWarmCache(): void
+    /**
+     * @return array<string, array{string, int}> the file declaring the cast, and the line writing to its model
+     */
+    public static function castDeclarations(): array
+    {
+        return [
+            'casts() on the model' => ['ResultCacheUser.php', 17],
+            '$casts on the model' => ['ResultCachePropertyUser.php', 18],
+            'casts() on the parent' => ['ResultCacheBase.php', 19],
+            '$casts in a trait' => ['ResultCacheHasCasts.php', 20],
+        ];
+    }
+
+    #[DataProvider('castDeclarations')]
+    public function testACredentialCastAddedIsReportedAtAnUnchangedWriteSiteFromAWarmCache(string $declaringFile, int $line): void
     {
         self::assertSame([], $this->analyse());
 
-        $this->addPasswordCast();
+        $this->addPasswordCast($declaringFile);
 
-        self::assertSame([self::REPORTED], $this->analyse(expectWarmCache: true));
+        self::assertSame([$line . ' ' . self::IDENTIFIER], $this->analyse(expectWarmCache: true));
     }
 
-    public function testTheSameEditIsReportedFromAColdCache(): void
+    #[DataProvider('castDeclarations')]
+    public function testTheSameEditIsReportedFromAColdCache(string $declaringFile, int $line): void
     {
-        $this->addPasswordCast();
+        $this->addPasswordCast($declaringFile);
 
-        self::assertSame([self::REPORTED], $this->analyse());
+        self::assertSame([$line . ' ' . self::IDENTIFIER], $this->analyse());
     }
 
-    private function addPasswordCast(): void
+    private function addPasswordCast(string $declaringFile): void
     {
-        $model = $this->dir . '/src/ResultCacheUser.php';
+        $model = $this->dir . '/src/' . $declaringFile;
         $source = (string) file_get_contents($model);
         $edited = str_replace(self::NAME_CAST, self::NAME_CAST . "\n            'password' => 'hashed',", $source);
 

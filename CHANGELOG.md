@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
+### Fixed
+
+- `ForbidCredentialCastBypassRule` — a credential cast added under a warm result cache is now reported. PHPStan re-analyses a file when a signature or PHPDoc it depends on changes, and a cast lives in a `casts()` body or a `$casts` default, so a cast added to a model, an ancestor or a trait left every unchanged builder write to that model reported clean from the cache until the cache was cleared. The rule now declares each file it reads a cast map from to the result cache, and a `credentialCastTableModels` class that does not exist as a class dependency. A cold run reports what it did before; a warm-cache CI lane that was green on such a write can go red, because a cold run already reported it. `phpstan/phpstan` is now required at `^2.3` (was `^2.0`), the first release with the tracking API, so a consumer on PHPStan 2.0 to 2.2 can't take this release until it updates PHPStan. Cost on an app not measured: the cast reading is unchanged, and a warm run now also re-analyses the writes to a model whose cast declarations changed. **Versioning:** patch.
+
 ## [0.14.0] — 2026-12-19
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.14`. Two new rules: `ForbidMixedConfigInjectionRule` reports a `#[Config]` parameter typed `mixed` or untyped, and `ForbidNegatedMultiValueExpectationRule` reports a negated Pest expectation given several values, only where a consumer analyses its tests. Three rules now fold case in their namespace prefixes. Measured at today's heads with each consumer's own config, all from `ForbidMixedConfigInjectionRule`: lokalekeuze 24 new errors, btc-dash 3; the case folding added none there.

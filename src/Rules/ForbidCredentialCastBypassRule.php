@@ -161,6 +161,14 @@ use function strcasecmp;
  * than trusting the NEON. The cost of the uncached parser is one parse per
  * model per run, bounded by this rule's own per-FQCN cache.
  *
+ * **Every file the map is read from is declared to the result cache**, through
+ * `DependencyTracker::trackFileDependency()`, and a configured model that does
+ * not exist through `trackClassDependency()`. PHPStan re-analyses a file when
+ * what a file it depends on DECLARES changes, signatures and PHPDocs but not a
+ * method body or a property default, so a cast added to the model, an ancestor
+ * or a trait would otherwise leave every unchanged write site to it reported
+ * clean from the cache.
+ *
  * **What it does with them is PHP's own resolution, not a merge.** Laravel
  * builds the effective map once — `array_merge($this->casts, $this->casts())`
  * in `HasAttributes::initializeHasAttributes()` — and the two halves resolve
@@ -455,7 +463,7 @@ final class ForbidCredentialCastBypassRule implements Rule
      * Cast resolutions already computed this run, keyed by model FQCN. A model
      * is parsed once even when a hundred call sites write to it.
      *
-     * @var array<string, array{casts: array<string, string>, encrypted: list<string>, unreadable: list<string>, incomplete: list<string>, missing: bool}>
+     * @var array<string, array{casts: array<string, string>, encrypted: list<string>, unreadable: list<string>, incomplete: list<string>, missing: bool, files: list<string>}>
      */
     private array $castCache = [];
 
@@ -520,12 +528,17 @@ final class ForbidCredentialCastBypassRule implements Rule
         foreach ($modelFqcns as $modelFqcn) {
             $resolution = $this->castResolutionFor($modelFqcn);
 
+            foreach ($resolution['files'] as $file) {
+                $scope->trackFileDependency($file);
+            }
+
             // Reported REGARDLESS of the payload, and deliberately: when a
             // declaring source could not be read, this rule does not know which
             // columns carry a credential cast, so it cannot say the payload is
             // clean. Staying silent here would be a fail-open on the one rule
             // whose whole value is catching a silent plaintext write.
             if ($resolution['missing']) {
+                $scope->trackClassDependency($modelFqcn);
                 $errors[] = $this->buildConfiguredModelMissingError($node, $modelFqcn);
             }
 
@@ -884,7 +897,7 @@ final class ForbidCredentialCastBypassRule implements Rule
      *
      * Why not "merge every declaration, leaf wins": see the class docblock.
      *
-     * @return array{casts: array<string, string>, encrypted: list<string>, unreadable: list<string>, incomplete: list<string>, missing: bool}
+     * @return array{casts: array<string, string>, encrypted: list<string>, unreadable: list<string>, incomplete: list<string>, missing: bool, files: list<string>}
      */
     private function castResolutionFor(string $modelFqcn): array
     {
@@ -892,7 +905,7 @@ final class ForbidCredentialCastBypassRule implements Rule
             return $this->castCache[$modelFqcn];
         }
 
-        $empty = ['casts' => [], 'encrypted' => [], 'unreadable' => [], 'incomplete' => [], 'missing' => false];
+        $empty = ['casts' => [], 'encrypted' => [], 'unreadable' => [], 'incomplete' => [], 'missing' => false, 'files' => []];
         $this->castCache[$modelFqcn] = $empty;
 
         // The class cannot be absent on the GENERIC path — that FQCN came out
@@ -901,7 +914,7 @@ final class ForbidCredentialCastBypassRule implements Rule
         // does not exist. Returning the "no mapping" answer here would let a
         // typo disarm the rule permanently and silently.
         if (!$this->reflectionProvider->hasClass($modelFqcn)) {
-            $resolution = ['casts' => [], 'encrypted' => [], 'unreadable' => [], 'incomplete' => [], 'missing' => true];
+            $resolution = ['casts' => [], 'encrypted' => [], 'unreadable' => [], 'incomplete' => [], 'missing' => true, 'files' => []];
             $this->castCache[$modelFqcn] = $resolution;
 
             return $resolution;
@@ -920,6 +933,17 @@ final class ForbidCredentialCastBypassRule implements Rule
 
         $credentialCasts = [];
         $encrypted = [];
+        $files = [];
+
+        foreach ($chain as $link) {
+            foreach ($link['sources'] as $source) {
+                $file = $source->getFileName();
+
+                if ($file !== null) {
+                    $files[] = $file;
+                }
+            }
+        }
 
         foreach ($casts as $column => $cast) {
             if ($this->isCredentialCast($cast)) {
@@ -940,6 +964,7 @@ final class ForbidCredentialCastBypassRule implements Rule
             'unreadable' => array_values(array_unique($unreadable)),
             'incomplete' => array_values(array_unique($incomplete)),
             'missing' => false,
+            'files' => $files,
         ];
         $this->castCache[$modelFqcn] = $resolution;
 
