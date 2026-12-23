@@ -537,13 +537,12 @@ The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` lea
 
 ### `ForbidPreviousExceptionChainRule` — the marker and what it reads
 
-Put `@no-previous-chain` in the docblock of a class that wraps an API returning personal data, and of an exception class whose factory builds the failure for one. Inside that class, every construction of a Throwable is read, thrown or not, so `return new self('…', 0, $e)` in a factory counts, and so does a `parent::__construct()` call. `$previous` is found by the constructor's own signature, so a positional or named argument reaches it wherever the parameter sits, and a third argument that is not `$previous` is not mistaken for it. An unpacked array is read inside, by the element that lands on `$previous` or its key `previous`, so `new FooException(...[$message, 0, $e])` is reported. An array whose element there is not known, such as `array` or `list<mixed>`, can hold a Throwable and is reported too. `previous: null`, a literal `null` and a value that cannot be a Throwable pass.
+Put `@no-previous-chain` in the docblock of a class that wraps an API returning personal data, and of an exception class whose factory builds the failure for one. Inside that class, every construction of a Throwable is read, thrown or not, so `return new self('…', 0, $e)` in a factory counts, and so does a `parent::__construct()` call. `$previous` is found by the constructor's own signature, so a positional or named argument reaches it wherever the parameter sits, and a third argument that is not `$previous` is not mistaken for it. An unpacked array is read inside, by the element that lands on `$previous` or its key `previous`, so `new FooException(...[$message, 0, $e])` is reported. PHP numbers an unpacked array's elements from where it starts, whatever their integer keys, so `...[2 => $e]` lands on the first parameter and passes. After an array whose length varies, a later element is read at every position it can land on: `...$first, ...[$e]` with `$first` typed `array{0: string, 1?: int}` is reported. An array whose element there is not known, such as `array` or `list<mixed>`, can hold a Throwable and is reported too. `previous: null`, a literal `null` and a value that cannot be a Throwable pass.
 
 What it does not see:
 
 - A class's own code only: a class whose marker sits on an ancestor, or a parent constructor that chains on the marked class's behalf, is not read. lokalekeuze's `NoPreviousChainTest` walks those parents, and stays the check for them.
 - A Throwable parameter under another name than `$previous`.
-- A spread that follows an array whose length varies (`array{0: string, 1?: int}`), since where it starts is not known.
 
 The fix is to log what is safe to keep and construct the exception without `$previous`.
 

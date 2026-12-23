@@ -143,6 +143,72 @@ class MarkedClient
         throw new ClientFailedException(...$first, ...[$caught]);
     }
 
+    /**
+     * @param array{string, int} $first
+     */
+    public function spreadAfterAFixedLengthArray(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
+    }
+
+    /**
+     * @param array{2: Throwable, 0: string, 1: int} $arguments
+     */
+    public function spreadOfAShapeInNoKnownOrder(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    /**
+     * @param list<string> $first
+     */
+    public function spreadAfterAList(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
+    }
+
+    /**
+     * @param array{string, ...<int, Throwable>} $arguments
+     */
+    public function spreadOfAnUnsealedShape(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    /**
+     * @param array{0: string, 1?: int} $first
+     */
+    public function spreadOfVaryingLengthThenAString(array $first): never
+    {
+        throw new ClientFailedException(...$first, ...['failed']);
+    }
+
+    /**
+     * @param array{string}|array{string, int, null} $first
+     */
+    public function spreadAfterLengthsThatSkipPrevious(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
+    }
+
+    public function spreadWithAnIntegerKey(Throwable $caught): never
+    {
+        throw new ClientFailedException(...[2 => $caught]);
+    }
+
+    public function spreadAfterPreviousIsFilled(Throwable $caught): never
+    {
+        throw new ClientFailedException(...['failed', 0, null], ...[$caught]);
+    }
+
+    /**
+     * @param list<Throwable> $more
+     */
+    public function listAfterPreviousIsFilled(array $more): never
+    {
+        throw new ClientFailedException(...['failed', 0, null], ...$more);
+    }
+
     public function rethrows(Throwable $caught): never
     {
         throw $caught;

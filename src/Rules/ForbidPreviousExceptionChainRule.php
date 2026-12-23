@@ -16,12 +16,18 @@ use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use PHPStan\Type\Constant\ConstantIntegerType;
+use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 use Throwable;
 
+use function array_filter;
+use function array_unique;
+use function array_values;
+use function count;
+use function min;
 use function sprintf;
 
 /**
@@ -42,13 +48,15 @@ use function sprintf;
  * signature, so a subclass whose `$previous` is its second parameter is read
  * right, and a third argument that is not `$previous` is not mistaken for it.
  * An unpacked array is read inside: the element that lands on `$previous`, by
- * its position or by the key `previous`. An array whose element there is not
- * known, such as `array` or `list<mixed>`, can be a Throwable.
+ * its position or by the key `previous`. Its integer keys do not place an
+ * element, since PHP numbers the elements from where the unpack starts. An
+ * array whose length varies moves every later element to each position it
+ * can land on, and one whose element there is not known, such as `array` or
+ * `list<mixed>`, can be a Throwable.
  *
  * Not seen: a class whose marker sits on an ancestor rather than on itself, a
- * parent constructor that chains on the marked class's behalf, a Throwable
- * parameter under another name, and a spread that follows an array whose
- * length varies.
+ * parent constructor that chains on the marked class's behalf, and a Throwable
+ * parameter under another name.
  *
  * @implements Rule<CallLike>
  */
@@ -177,39 +185,98 @@ final class ForbidPreviousExceptionChainRule implements Rule
             }
         }
 
-        $index = 0;
+        $starts = [0];
+        $openFrom = null;
+        $candidates = [];
 
         foreach ($call->getArgs() as $argument) {
             if ($argument->name !== null) {
                 continue;
             }
 
+            $type = $scope->getType($argument->value);
+
             if (!$argument->unpack) {
-                if ($index === $position) {
-                    return $scope->getType($argument->value);
+                if ($starts === [$position]) {
+                    return $type;
                 }
 
-                $index++;
+                $starts = [$starts[0] + 1];
 
                 continue;
             }
 
-            $unpacked = $scope->getType($argument->value);
-            $offset = new ConstantIntegerType($position - $index);
+            $arrays = $type->isConstantArray()->yes() ? $type->getConstantArrays() : [];
 
-            if (!$unpacked->hasOffsetValueType($offset)->no()) {
-                return $unpacked->getOffsetValueType($offset);
+            foreach ($arrays as $array) {
+                if ($array->isUnsealed()->yes()) {
+                    $arrays = [];
+                }
             }
 
-            $size = $unpacked->getArraySize();
+            if ($arrays === []) {
+                $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
+                $starts = [];
+                $openFrom = $reach === [] ? null : min($reach);
 
-            if (!$size instanceof ConstantIntegerType) {
-                return null;
+                if ($openFrom !== null) {
+                    $candidates[] = $type->getIterableValueType();
+                }
+
+                continue;
             }
 
-            $index += $size->getValue();
+            $nextStarts = [];
+            $nextOpenFrom = null;
+
+            foreach ($arrays as $array) {
+                foreach ($array->getAllArrays() as $shape) {
+                    $values = self::positionalValues($shape);
+                    $at = static fn(int $i): Type => $shape->isKeyOrderKnown() ? $values[$i] : TypeCombinator::union(...$values);
+
+                    foreach ($starts as $start) {
+                        if ($position - $start < count($values)) {
+                            $candidates[] = $at($position - $start);
+                        }
+
+                        $nextStarts[] = $start + count($values);
+                    }
+
+                    if ($openFrom !== null) {
+                        foreach ($values as $i => $value) {
+                            if ($openFrom + $i <= $position) {
+                                $candidates[] = $at($i);
+                            }
+                        }
+
+                        $nextOpenFrom = min($nextOpenFrom ?? $openFrom + count($values), $openFrom + count($values));
+                    }
+                }
+            }
+
+            $starts = array_values(array_unique(array_filter($nextStarts, static fn(int $start): bool => $start <= $position)));
+            $openFrom = $nextOpenFrom !== null && $nextOpenFrom <= $position ? $nextOpenFrom : null;
         }
 
-        return null;
+        return $candidates === [] ? null : TypeCombinator::union(...$candidates);
+    }
+
+    /**
+     * The values an unpacked shape passes by position, in its key order: PHP
+     * numbers them from where the unpack starts, whatever their keys say.
+     *
+     * @return list<Type>
+     */
+    private static function positionalValues(ConstantArrayType $shape): array
+    {
+        $values = [];
+
+        foreach ($shape->getKeyTypes() as $i => $key) {
+            if ($key->isInteger()->yes()) {
+                $values[] = $shape->getValueTypes()[$i];
+            }
+        }
+
+        return $values;
     }
 }
