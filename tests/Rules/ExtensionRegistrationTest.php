@@ -18,6 +18,7 @@ use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
 use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ResourceDataBaseClass;
 use SplFileInfo;
 use Throwable;
 
@@ -59,6 +60,7 @@ final class ExtensionRegistrationTest extends TestCase
         ClassName::class,
         FacadeServices::class,
         NamespacePrefix::class,
+        ResourceDataBaseClass::class,
     ];
 
     public function testEveryServiceClassIsRegisteredAndEveryRegistrationIsAServiceClass(): void
