@@ -23,12 +23,18 @@ final class ForbidPreviousExceptionChainRuleTest extends RuleTestCase
         $this->analyse(
             [__DIR__ . '/../Fixtures/PreviousExceptionChain/Clients.php'],
             [
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 20, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 25, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 30, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 37, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 42, self::TIP],
-                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ReorderedException'), 47, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 21, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 26, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 31, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 38, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 43, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ReorderedException'), 48, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 81, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 86, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 91, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 96, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 104, self::TIP],
+                [self::message('App\Services\PreviousChain\MarkedClient', 'App\Exceptions\PreviousChain\ClientFailedException'), 112, self::TIP],
             ],
         );
     }

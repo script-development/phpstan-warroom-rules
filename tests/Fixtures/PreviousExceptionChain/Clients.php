@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Services\PreviousChain;
 
 use App\Exceptions\PreviousChain\ClientFailedException;
+use App\Exceptions\PreviousChain\ContextException;
 use App\Exceptions\PreviousChain\NotAnException;
 use App\Exceptions\PreviousChain\ReorderedException;
 use App\Exceptions\PreviousChain\ThreeFieldException;
@@ -78,6 +79,68 @@ class MarkedClient
     public function spreadsItsArguments(array $arguments): never
     {
         throw new ClientFailedException(...$arguments);
+    }
+
+    public function keyedSpread(Throwable $caught): never
+    {
+        throw new ClientFailedException(...['message' => 'failed', 'previous' => $caught]);
+    }
+
+    public function spreadAfterAConstantSpread(Throwable $caught): never
+    {
+        throw new ClientFailedException(...['failed'], ...[0, $caught]);
+    }
+
+    public function namedAfterASpread(Throwable $caught): never
+    {
+        throw new ClientFailedException(...['failed'], previous: $caught);
+    }
+
+    /**
+     * @param list<string|Throwable> $arguments
+     */
+    public function spreadOfAList(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    /**
+     * @param array<mixed> $arguments
+     */
+    public function spreadOfAnUntypedArray(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    public function spreadWithANullPrevious(): never
+    {
+        throw new ClientFailedException(...['failed', 0, null]);
+    }
+
+    public function spreadEndingBeforePrevious(): never
+    {
+        throw new ClientFailedException(...['failed', 0]);
+    }
+
+    /**
+     * @param list<string> $arguments
+     */
+    public function spreadOfStrings(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    public function namedBesidePrevious(Throwable $caught): never
+    {
+        throw new ContextException('failed', context: $caught);
+    }
+
+    /**
+     * @param array{0: string, 1?: int} $first
+     */
+    public function spreadAfterAnArrayOfVaryingLength(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
     }
 
     public function rethrows(Throwable $caught): never

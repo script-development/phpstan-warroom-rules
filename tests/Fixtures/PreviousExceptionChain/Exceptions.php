@@ -69,3 +69,14 @@ final class MarkedCleanConstructorException extends RuntimeException
         parent::__construct('failed', previous: null);
     }
 }
+
+final class ContextException extends RuntimeException
+{
+    public function __construct(
+        string $message,
+        ?Throwable $previous = null,
+        public readonly ?Throwable $context = null,
+    ) {
+        parent::__construct($message, 0, $previous);
+    }
+}
