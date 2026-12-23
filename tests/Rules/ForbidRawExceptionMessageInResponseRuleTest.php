@@ -439,7 +439,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
 
     public function testReadsAClassNameRegardlessOfCase(): void
     {
-        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['Illuminate\Support\Facades\Log::error']);
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['Illuminate\Support\Facades\Log::error']);
 
         $this->analyse(
             [
@@ -454,7 +454,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
 
     public function testReadsTheLoggerHelperNameRegardlessOfCase(): void
     {
-        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['App\Mcp\CaseFolding\Names\PlainLog::error']);
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule($this->createReflectionProvider(), ['App\Mcp\CaseFolding\Names\PlainLog::error']);
 
         $this->analyse(
             [
