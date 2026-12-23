@@ -7,14 +7,24 @@ updates:
           interval: weekly
           day: monday
       groups:
+          composer:
+              patterns:
+                  - '*'
+              update-types:
+                  - minor
+                  - patch
           illuminate:
               patterns:
                   - 'illuminate/*'
+              update-types:
+                  - major
           phpunit:
               patterns:
                   - 'phpunit/*'
                   - 'sebastian/*'
                   - 'phpunit/php-*'
+              update-types:
+                  - major
       open-pull-requests-limit: 10
 
     - package-ecosystem: github-actions
@@ -22,3 +32,10 @@ updates:
       schedule:
           interval: weekly
           day: monday
+      groups:
+          github-actions:
+              patterns:
+                  - '*'
+              update-types:
+                  - minor
+                  - patch
