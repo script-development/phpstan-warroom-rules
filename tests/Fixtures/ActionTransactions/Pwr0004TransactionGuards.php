@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types = 1);
+
+namespace App\Actions\Pwr0004Guards;
+
+use Illuminate\Database\ConnectionInterface;
+use RuntimeException;
+
+final readonly class Pwr0004GuardOnAModelPropertysConnection
+{
+    public function __construct(
+        private Pwr0004Record $sequenceModel,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->sequenceModel->getConnection()->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardOnAParametersConnection
+{
+    public function execute(Pwr0004Record $record, object $b): void
+    {
+        if ($record->getConnection()->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $record->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardOnTheConnection
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->TransactionLevel() === 0) {
+            $reason = 'Runs inside the caller\'s transaction.';
+
+            throw new RuntimeException($reason);
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardAfterTheFirstWrite
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        $a->save();
+
+        if ($this->connection->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardThatReturns
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            return;
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardThatThrowsBeforeItsLastStatement
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            if ($a instanceof Pwr0004Record) {
+                throw new RuntimeException('Runs inside the caller\'s transaction.');
+            }
+
+            return;
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardBelowOne
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() < 1) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardAtLevelOne
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 1) {
+            throw new RuntimeException('Nested transactions are not supported.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardOnAnotherCount
+{
+    public function execute(Pwr0004Record $record, object $b): void
+    {
+        if ($record->pendingCount() === 0) {
+            throw new RuntimeException('Nothing to do.');
+        }
+
+        $record->save();
+        $b->save();
+    }
+}
+
+/**
+ * Runs inside the caller's transaction.
+ */
+final readonly class Pwr0004TransactionClaimedInTheDocblock
+{
+    public function execute(object $a, object $b): void
+    {
+        $a->save();
+        $b->save();
+    }
+}
+
+final class Pwr0004Record
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function getConnection(): ConnectionInterface
+    {
+        return $this->connection;
+    }
+
+    public function pendingCount(): int
+    {
+        return 0;
+    }
+
+    public function save(): bool
+    {
+        return true;
+    }
+}

@@ -13,13 +13,18 @@ use Illuminate\Log\LogManager;
 use Illuminate\Mail\Mailer;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\BinaryOp\Identical;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Expression;
+use PhpParser\Node\Stmt\If_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -39,6 +44,10 @@ use function is_string;
  * Calls on non-database properties (e.g. FilesystemManager::delete()) are excluded via constructor type analysis,
  * the declared type matched by subtype, and so are calls one hop past a manager's store accessor
  * ($this->filesystemManager->disk()->delete(), $this->cacheManager->store()->delete()).
+ *
+ * An Action that runs inside its caller's transaction passes when execute() opens by refusing to run outside one:
+ * its first statement is an if testing transactionLevel() === 0, as the house style writes it, whose branch ends in a throw.
+ * Saying so in a comment or docblock is not enough, since nothing then stops a caller without a transaction.
  *
  * Doctrine source: ADR-0011 (Action Class Architecture).
  *
@@ -90,6 +99,8 @@ final class EnforceActionTransactionsRule implements Rule
         CacheFactory::class => ['store', 'driver'],
     ];
 
+    private const string TRANSACTION_LEVEL_METHOD = 'transactionlevel';
+
     public function getNodeType(): string
     {
         return Class_::class;
@@ -113,7 +124,7 @@ final class EnforceActionTransactionsRule implements Rule
         $writeCount = $this->countWriteCalls($executeMethod, $propertyTypes);
         $hasTransaction = $this->hasTransactionCall($executeMethod);
 
-        if ($writeCount >= 2 && !$hasTransaction) {
+        if ($writeCount >= 2 && !$hasTransaction && !$this->opensWithTransactionGuard($executeMethod)) {
             return [
                 RuleErrorBuilder::message(
                     "Action has {$writeCount} write operations without a database transaction. "
@@ -244,6 +255,29 @@ final class EnforceActionTransactionsRule implements Rule
         }
 
         return $propertyTypes;
+    }
+
+    private function opensWithTransactionGuard(ClassMethod $method): bool
+    {
+        $first = $method->stmts[0] ?? null;
+
+        if (!$first instanceof If_ || !$this->testsForNoTransaction($first->cond)) {
+            return false;
+        }
+
+        $last = end($first->stmts);
+
+        return $last instanceof Expression && $last->expr instanceof Throw_;
+    }
+
+    private function testsForNoTransaction(Expr $condition): bool
+    {
+        return $condition instanceof Identical
+            && $condition->left instanceof MethodCall
+            && $condition->left->name instanceof Identifier
+            && $condition->left->name->toLowerString() === self::TRANSACTION_LEVEL_METHOD
+            && $condition->right instanceof Int_
+            && $condition->right->value === 0;
     }
 
     private function hasTransactionCall(ClassMethod $method): bool

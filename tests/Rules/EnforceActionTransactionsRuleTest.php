@@ -95,6 +95,26 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * An Action that runs inside its caller's transaction passes only when
+     * execute() opens by throwing outside one.
+     */
+    public function testAcceptsAnActionThatOpensByRefusingToRunOutsideATransaction(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ActionTransactions/Pwr0004TransactionGuards.php'],
+            [
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 65],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 83],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 100],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 121],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 138],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 151],
+                ['Action has 2 write operations without a database transaction. Inject ConnectionInterface and wrap writes in $this->connection->transaction().', 167],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new EnforceActionTransactionsRule;
