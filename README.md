@@ -210,7 +210,7 @@ parameters:
         - 'App\Http\Controllers'
 ```
 
-A class is in scope when its namespace equals **any** listed prefix or continues it across a `\` separator, so canonical sub-namespaces (kendo's `App\Http\Controllers\Central\*`) are covered by the default automatically while `App\Http\ControllersLegacy` is not. A trailing `\` on a configured prefix is ignored.
+A class is in scope when its namespace equals **any** listed prefix or continues it across a `\` separator, so canonical sub-namespaces (kendo's `App\Http\Controllers\Central\*`) are covered by the default automatically while `App\Http\ControllersLegacy` is not. A trailing `\` on a configured prefix is ignored. Nothing checks that a prefix matches any class: one that matches none, such as a typo, leaves the four rules silent there without a word.
 
 #### Covering sub-namespaced controllers
 
@@ -248,6 +248,8 @@ parameters:
         - 'OutboundLog'
         - 'McpLog'
 ```
+
+Nothing checks that a prefix or suffix matches any class: one that matches none, such as a typo, finds no audit model and the rule stays silent without a word.
 
 Configuration expresses **patterns**, never enumerated class names — no consumer class name is ever hardcoded in the rule body, and a non-model class named `*AuditLog` (a DTO, a service) is excluded by the Eloquent `Model` type gate.
 
@@ -495,7 +497,7 @@ parameters:
         - 'Domain\Import'
 ```
 
-Matching is namespace-BOUNDARY aware — `App` and `App\` behave identically, and `Application\Foo` is never swept in by the `App` default. The prefix gate is also what keeps builtins and vendor code out of scope: `filter_var($x, FILTER_VALIDATE_EMAIL) ?? ''` never fires, because a vendor helper's null contract is not ours to reason about.
+Matching is namespace-BOUNDARY aware — `App` and `App\` behave identically, and `Application\Foo` is never swept in by the `App` default. The prefix gate is also what keeps builtins and vendor code out of scope: `filter_var($x, FILTER_VALIDATE_EMAIL) ?? ''` never fires, because a vendor helper's null contract is not ours to reason about. Nothing checks that a prefix matches any class: one that matches none, such as a typo, leaves the rule silent there without a word.
 
 `?? null` is never flagged — it hands the failure signal to the caller, which is the point. A non-literal fallback (`?? $default`, `?? $this->fetch($leaf)`) is a deliberate miss, as is a helper result laundered through a variable before the coalesce.
 
