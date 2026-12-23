@@ -46,7 +46,7 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             ['Unused App\Models\DeadCode\Article::unattributed', 22],
             ['Property App\Events\DeadCode\ArticleArchived::$title is never read', 29],
             ['Unused App\Policies\DeadCode\ArticlePolicy::share', 34],
-            ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 44],
+            ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 49],
             ['Property App\Events\DeadCode\ArticleViewed::$articleId is never read', 52],
         ]);
     }

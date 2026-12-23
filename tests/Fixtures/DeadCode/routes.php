@@ -21,6 +21,7 @@ Route::get('articles/{article}/feature', FeatureArticleController::class)->can('
 Route::post('articles/{article}/pin', 'App\Http\Controllers\DeadCode\ArticleController@pin')->can('pin', 'article');
 Route::post('articles/{article}/share', [ArticleController::class, 'share'])->can('share', 'article');
 Route::middleware('auth')->post('articles/{article}/lock', [ArticleController::class, 'pin'])->can('lock', 'article');
+Route::middleware('auth')->POST('articles/{article}/rename', [ArticleController::class, 'archive'])->CAN('rename', 'article');
 Route::post('comments/{comment}/hide', [ArticleController::class, 'archive'])->can('hide', Comment::class);
 Route::post('tags/{tag}/merge', [ArticleController::class, 'archive'])->can('merge', Tag::class);
 

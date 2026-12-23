@@ -41,6 +41,11 @@ final class ArticlePolicy
         return true;
     }
 
+    public function rename(): bool
+    {
+        return true;
+    }
+
     public function unreached(): bool
     {
         return true;
