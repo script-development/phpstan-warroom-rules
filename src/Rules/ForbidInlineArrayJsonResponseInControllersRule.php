@@ -16,6 +16,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 /**
@@ -136,7 +137,7 @@ final class ForbidInlineArrayJsonResponseInControllersRule implements Rule
             return null;
         }
 
-        if ($scope->resolveName($node->class) !== self::JSON_RESPONSE_CLASS) {
+        if (!ClassName::is($scope->resolveName($node->class), self::JSON_RESPONSE_CLASS)) {
             return null;
         }
 
@@ -153,7 +154,7 @@ final class ForbidInlineArrayJsonResponseInControllersRule implements Rule
             return null;
         }
 
-        if ($node->var->name->toString() !== 'response') {
+        if ($node->var->name->toLowerString() !== 'response') {
             return null;
         }
 

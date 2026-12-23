@@ -410,6 +410,36 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['Illuminate\Support\Facades\Log::error']);
+
+        $this->analyse(
+            [
+                self::STUBS,
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Controllers.php',
+            ],
+            [
+                [self::MESSAGE, 52],
+            ],
+        );
+    }
+
+    public function testReadsTheLoggerHelperNameRegardlessOfCase(): void
+    {
+        $this->ruleOverride = new ForbidRawExceptionMessageInResponseRule(['App\Mcp\CaseFolding\Names\PlainLog::error']);
+
+        $this->analyse(
+            [
+                self::STUBS,
+                __DIR__ . '/../Fixtures/CaseFolding/Names/LoggerHelper.php',
+            ],
+            [
+                [self::MESSAGE, 32],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return $this->ruleOverride ?? new ForbidRawExceptionMessageInResponseRule;

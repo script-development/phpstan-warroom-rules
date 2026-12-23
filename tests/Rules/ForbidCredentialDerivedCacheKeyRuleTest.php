@@ -371,6 +371,14 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
         ];
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse([self::MODELS, __DIR__ . '/../Fixtures/CaseFolding/Names/Services.php'], [
+            [self::message('get', 'Services.php', 31), 31],
+            [self::message('hit', 'Services.php', 36), 36],
+        ]);
+    }
+
     protected function getRule(): Rule
     {
         if ($this->ruleOverride !== null) {

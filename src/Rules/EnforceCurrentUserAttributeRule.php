@@ -19,6 +19,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
@@ -156,7 +157,7 @@ final class EnforceCurrentUserAttributeRule implements Rule
             return [];
         }
 
-        if ($scope->resolveName($node->class) !== self::AUTH_FACADE_FQCN) {
+        if (!ClassName::is($scope->resolveName($node->class), self::AUTH_FACADE_FQCN)) {
             return [];
         }
 
@@ -187,7 +188,7 @@ final class EnforceCurrentUserAttributeRule implements Rule
             return false;
         }
 
-        return $node->var->name->toString() === 'auth' && $node->var->args === [];
+        return $node->var->name->toLowerString() === 'auth' && $node->var->args === [];
     }
 
     private function buildError(string $callShape): IdentifierRuleError

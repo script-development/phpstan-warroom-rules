@@ -11,6 +11,7 @@ use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 /**
@@ -51,7 +52,7 @@ final class ForbidDatabaseManagerInActionsRule implements Rule
                 continue;
             }
 
-            if ($param->type->toString() === self::FORBIDDEN_CLASS) {
+            if (ClassName::is($param->type->toString(), self::FORBIDDEN_CLASS)) {
                 $errors[] = RuleErrorBuilder::message(
                     'Actions must inject ConnectionInterface instead of DatabaseManager.',
                 )
