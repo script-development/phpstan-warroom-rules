@@ -48,8 +48,11 @@ use function str_starts_with;
  * analyse: a parent class or trait from a vendor package other than the
  * framework, or one a partial run leaves out. A `specifyParameters()` call
  * under a condition counts as registration: the branch may well run, and a
- * false positive costs more than a missed dead option (ADR-0021). Abstract
- * commands are not reported.
+ * false positive costs more than a missed dead option (ADR-0021). For the same
+ * reason a `$this->signature` assignment is read only from the top-level
+ * statements of the constructor that runs: one under a condition, or in a
+ * parent constructor it calls, is missed, never guessed at. Abstract commands
+ * are not reported.
  *
  * Doctrine source: war-room §Architectural Principles — Explicit over implicit
  * (#1).

@@ -360,3 +360,24 @@ final class NeverCallsTheParentConstructor extends Command
 
     private function prepare(): void {}
 }
+
+// An assignment under a condition is not read as a signature.
+final class AssignsTheSignatureConditionally extends Command
+{
+    public function __construct(bool $tenanted = true)
+    {
+        if ($tenanted) {
+            $this->signature = 'silent:assigns-signature-conditionally';
+        }
+
+        parent::__construct();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [['force', null, 1, '']];
+    }
+}
