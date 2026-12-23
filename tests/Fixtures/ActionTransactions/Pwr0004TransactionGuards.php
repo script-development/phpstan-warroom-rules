@@ -129,6 +129,23 @@ final readonly class Pwr0004GuardBelowOne
     }
 }
 
+final readonly class Pwr0004GuardInsideATransaction
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() !== 0) {
+            throw new RuntimeException('Opens its own transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
 final readonly class Pwr0004GuardAtLevelOne
 {
     public function __construct(
