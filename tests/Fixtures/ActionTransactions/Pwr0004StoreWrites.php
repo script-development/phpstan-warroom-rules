@@ -118,6 +118,22 @@ final readonly class Pwr0004RecordsOnAFilesystemManager
     }
 }
 
+final readonly class Pwr0004DatabaseWritesBesideStoreWrites
+{
+    public function __construct(
+        private Pwr0004RecordShelf $shelf,
+        private FilesystemManager $filesystemManager,
+    ) {}
+
+    public function execute(object $a): void
+    {
+        $this->shelf->delete();
+        $a->posts()->create([]);
+        $this->filesystemManager->disk()->delete('a');
+        $this->filesystemManager->delete('b');
+    }
+}
+
 final class Pwr0004RecordShelf
 {
     public function disk(): object
