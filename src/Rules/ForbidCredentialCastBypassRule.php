@@ -416,12 +416,7 @@ final class ForbidCredentialCastBypassRule implements Rule
         'decrementeachquietly',
     ];
 
-    /**
-     * Fluent-chain methods that set the write's target table. The nearest one
-     * walking back wins: `from()` replaces the table `table()` set. Those in
-     * the first list name it in their first argument; those in the second set
-     * a subquery or raw expression, which names no table to look up.
-     */
+    /** Fluent-chain calls that set the write's table; `from()` replaces the one `table()` set. */
     private const array TABLE_SETTING_METHODS = ['table', 'from'];
 
     private const array UNNAMED_TABLE_SETTING_METHODS = ['fromsub', 'fromraw'];
@@ -603,10 +598,8 @@ final class ForbidCredentialCastBypassRule implements Rule
      * does not. Two errors on one line for a genuinely ambiguous receiver is the
      * honest answer: each branch is a real write.
      *
-     * The union is split before any receiver type is asked about it, so each
-     * branch takes its own path: no single type holds `Builder<User>|HasMany<User,
-     * …>` or `User|Builder<User>`, and asking about the whole union answered no
-     * for every branch at once.
+     * The union is split before any receiver type is asked about it: no single
+     * type holds `Builder<User>|HasMany<User, …>` or `User|Builder<User>`.
      *
      * @return list<string>
      */
