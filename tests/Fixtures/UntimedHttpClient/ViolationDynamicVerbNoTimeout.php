@@ -14,13 +14,15 @@ final readonly class ViolationDynamicVerbNoTimeout
     ) {}
 
     /**
-     * @param 'Get'|'post'         $verb
+     * @param 'Get'|'Post'         $verb
+     * @param 'acceptJson'|'get'   $mixed
      * @param array<string, mixed> $data
      */
-    public function fetch(string $method, string $verb, string $url, array $data, string $token): void
+    public function fetch(string $method, string $verb, string $mixed, string $url, array $data, string $token): void
     {
         $this->http->withToken($token)->{$method}($url, $data);
         Http::withToken($token)->{$method}($url);
         $this->http->withToken($token)->{$verb}($url);
+        $this->http->withToken($token)->{$mixed}($url);
     }
 }

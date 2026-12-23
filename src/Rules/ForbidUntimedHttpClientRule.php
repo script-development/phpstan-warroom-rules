@@ -324,13 +324,19 @@ final class ForbidUntimedHttpClientRule implements Rule
             return $this->isSendVerb($name);
         }
 
-        foreach ($scope->getType($name)->getConstantStrings() as $verb) {
-            if (!in_array(mb_strtolower($verb->getValue()), self::SEND_VERBS, true)) {
-                return false;
+        $verbs = $scope->getType($name)->getConstantStrings();
+
+        if ($verbs === []) {
+            return true;
+        }
+
+        foreach ($verbs as $verb) {
+            if (in_array(mb_strtolower($verb->getValue()), self::SEND_VERBS, true)) {
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     private function methodName(mixed $name): string
