@@ -186,6 +186,37 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
         );
     }
 
+    public function testFlagsDynamicVerbWithoutTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/ViolationDynamicVerbNoTimeout.php'],
+            [
+                [self::MESSAGE, 22],
+                [self::MESSAGE, 23],
+                [self::MESSAGE, 24],
+            ],
+        );
+    }
+
+    public function testIgnoresDynamicVerbAfterTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/CompliantDynamicVerbTimeout.php'],
+            [],
+        );
+    }
+
+    public function testIgnoresDynamicVerbOffAnEntryPoint(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/UntimedHttpClient/IgnoredDynamicVerb.php',
+                __DIR__ . '/../Fixtures/UntimedHttpClient/IgnoredNonHttpReceiver.php',
+            ],
+            [],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidUntimedHttpClientRule;

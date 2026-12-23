@@ -27,6 +27,11 @@ use function mb_strtolower;
  * Forbids an outbound HTTP request built on Laravel's HTTP client that reaches
  * a terminal send verb (`get` / `post` / `put` / `patch` / `delete` / `head` /
  * `send`) without an explicit request timeout somewhere in the fluent chain.
+ * A chained dynamic verb (`->{$method}(...)`) counts as a send unless its type
+ * names only other methods: from an entry point, nothing before it in the
+ * chain can have set a timeout. One used mid-chain (`->{$m}()->get()`) is
+ * reported at the dynamic call too, since its type cannot tell a builder
+ * from a send.
  *
  * Two entry points are recognised, because both are in live fleet use:
  *
@@ -166,7 +171,7 @@ final class ForbidUntimedHttpClientRule implements Rule
      */
     private function processChainedSend(MethodCall $node, Scope $scope): array
     {
-        if (!$this->isSendVerb($node->name)) {
+        if (!$this->isChainedSendVerb($node->name, $scope)) {
             return [];
         }
 
@@ -244,11 +249,12 @@ final class ForbidUntimedHttpClientRule implements Rule
 
     /**
      * `send($method, $url, $options)` merges its third argument into the same
-     * request options as `withOptions()`. The other send verbs take no options.
+     * request options as `withOptions()`. The other send verbs take no options,
+     * and a dynamic verb may be `send()`.
      */
     private function sendOptionsMayCarryTimeout(MethodCall|StaticCall $send, Scope $scope): bool
     {
-        return $this->methodName($send->name) === 'send'
+        return ($send->name instanceof Expr || $this->methodName($send->name) === 'send')
             && $this->optionsMayCarryTimeout($send->getArgs()[2]->value ?? null, $scope);
     }
 
@@ -310,6 +316,21 @@ final class ForbidUntimedHttpClientRule implements Rule
     private function isSendVerb(mixed $name): bool
     {
         return in_array($this->methodName($name), self::SEND_VERBS, true);
+    }
+
+    private function isChainedSendVerb(mixed $name, Scope $scope): bool
+    {
+        if (!$name instanceof Expr) {
+            return $this->isSendVerb($name);
+        }
+
+        foreach ($scope->getType($name)->getConstantStrings() as $verb) {
+            if (!in_array(mb_strtolower($verb->getValue()), self::SEND_VERBS, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function methodName(mixed $name): string
