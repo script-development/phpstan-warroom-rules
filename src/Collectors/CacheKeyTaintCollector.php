@@ -54,8 +54,10 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\UnionType;
 use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 
+use function array_all;
 use function array_any;
 use function array_filter;
 use function array_map;
@@ -63,6 +65,7 @@ use function array_slice;
 use function array_values;
 use function basename;
 use function count;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_int;
@@ -100,6 +103,14 @@ use function str_starts_with;
  *   - `c` — the value of a call, resolved by the rule from the call's own fact:
  *     the callee's return summary when the callee is analysed code, otherwise
  *     everything its receiver and arguments are computed from.
+ *   - `n` — the value of a `new`, with the call it makes: its arguments.
+ *   - `g` — the receiver of a declared property's read, with the read's heap
+ *     slots: where analysed code leaves any of them unwritten, the rule reads
+ *     the whole receiver; where all are written, only what the receiver holds
+ *     from an object an unanalysed call or constructor built, so a clean field
+ *     of an object analysed code built from the credential stays clean.
+ *   - `q`, `f` — `c` and `g` for a value whose type can hold no object, read
+ *     without what an unanalysed call's object carries on.
  *
  * Everything else — operators, interpolation, casts, array literals, every
  * function — is the union of its children. A closure contributes nothing.
@@ -119,7 +130,7 @@ use function str_starts_with;
  * Every flow and every call also carries the line it is made on: the places
  * a report's path names.
  *
- * @phpstan-type Atom array{0: string, 1: string, 2?: int}
+ * @phpstan-type Atom array{0: string, 1: string, 2?: int}|array{'f'|'g'|'n', string, Term}
  * @phpstan-type Term list<Atom>
  * @phpstan-type Facts array{
  *     scope: string,
@@ -381,13 +392,16 @@ final class CacheKeyTaintCollector implements Collector
     }
 
     /**
+     * A flow into a property is kept even when it carries nothing: the write
+     * alone tells the rule the property's slot is written.
+     *
      * @param list<array{string, Term, int|null, int}> $flows
      *
      * @return Facts|null
      */
     private function placedFlows(string $scope, array $flows): ?array
     {
-        $flows = array_values(array_filter($flows, static fn(array $flow): bool => $flow[1] !== []));
+        $flows = array_values(array_filter($flows, static fn(array $flow): bool => $flow[1] !== [] || str_starts_with($flow[0], 'p|')));
 
         return $flows === [] ? null : ['scope' => $scope, 'flows' => $flows];
     }
@@ -445,6 +459,10 @@ final class CacheKeyTaintCollector implements Collector
 
             if ($slots === [] && $target instanceof PropertyFetch && $target->name instanceof Identifier) {
                 return $this->assignment($target->var, [$whole, $whole, $whole, $whole], $scope);
+            }
+
+            if ($target instanceof PropertyFetch && !$target->name instanceof Identifier) {
+                $slots = $this->everyPropertyKey($target->var, $scope);
             }
 
             return array_map(static fn(string $slot): array => [$slot, $whole], $slots);
@@ -868,10 +886,12 @@ final class CacheKeyTaintCollector implements Collector
                 return $this->sources($expr->var, $attribute, $expr, $scope);
             }
 
+            $slots = $this->heapKeys($expr, $scope);
+
             return [
                 ...($attribute === null ? [] : $this->sources($expr->var, $attribute, $expr, $scope)),
-                ...$this->heapAtoms($this->heapKeys($expr, $scope)),
-                ...$this->term($expr->var, $scope),
+                ...$this->heapAtoms($slots),
+                ...($slots === [] || !$this->declaredOnEvery($expr, $scope) ? $this->term($expr->var, $scope) : [[$this->holdsNoObject($scope->getType($expr)) ? 'f' : 'g', implode(',', $slots), $this->term($expr->var, $scope)]]),
             ];
         }
 
@@ -919,10 +939,10 @@ final class CacheKeyTaintCollector implements Collector
     private function callTerm(FuncCall|MethodCall|New_|NullsafeMethodCall|StaticCall $expr, Scope $scope): array
     {
         if ($expr instanceof New_) {
-            return $this->union(array_map(static fn(Arg $argument): Expr => $argument->value, $expr->getArgs()), $scope);
+            return [['n', $this->callId($expr), $this->union(array_map(static fn(Arg $argument): Expr => $argument->value, $expr->getArgs()), $scope)]];
         }
 
-        $term = [['c', $this->callId($expr)]];
+        $term = [[$this->holdsNoObject($scope->getType($expr)) ? 'q' : 'c', $this->callId($expr)]];
 
         if (!$expr instanceof MethodCall && !$expr instanceof NullsafeMethodCall) {
             return $term;
@@ -964,6 +984,19 @@ final class CacheKeyTaintCollector implements Collector
         return $sources;
     }
 
+    private function holdsNoObject(Type $type): bool
+    {
+        if ($type instanceof UnionType) {
+            return array_all($type->getTypes(), fn(Type $member): bool => $this->holdsNoObject($member));
+        }
+
+        if (!$type->isObject()->no()) {
+            return false;
+        }
+
+        return $type->isIterable()->no() || ($type->isArray()->yes() && $this->holdsNoObject($type->getIterableValueType()));
+    }
+
     private function isModel(Expr $receiver, Scope $scope): bool
     {
         $type = TypeCombinator::removeNull($scope->getType($receiver));
@@ -1002,6 +1035,33 @@ final class CacheKeyTaintCollector implements Collector
         foreach ($classes as $class) {
             if ($class->hasNativeProperty($name)) {
                 $keys[] = $prefix . $this->propertyOwner($class, $name) . '|' . $name;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Whether every class the receiver may be declares the read property, so
+     * the read is that property's and no magic or undeclared one.
+     */
+    private function declaredOnEvery(NullsafePropertyFetch|PropertyFetch $fetch, Scope $scope): bool
+    {
+        $name = $fetch->name instanceof Identifier ? $fetch->name->toString() : null;
+
+        return $name !== null && array_all($scope->getType($fetch->var)->getObjectClassReflections(), static fn(ClassReflection $class): bool => $class->hasNativeProperty($name));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function everyPropertyKey(Expr $receiver, Scope $scope): array
+    {
+        $keys = [];
+
+        foreach ($scope->getType($receiver)->getObjectClassReflections() as $class) {
+            foreach ($class->getNativeReflection()->getProperties() as $property) {
+                $keys[] = 'p|' . $this->propertyOwner($class, $property->getName()) . '|' . $property->getName();
             }
         }
 

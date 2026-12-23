@@ -292,5 +292,14 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidCredentialDerivedCacheKeyRule
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ConsoleCommandCollector
+        tags: [phpstan.collector]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ConsoleCommandMethodCollector
+        tags: [phpstan.collector]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidDeadCommandParametersRule
+        tags: [phpstan.rules.rule]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Type\ConnectionTransactionReturnTypeExtension
         tags: [phpstan.broker.dynamicMethodReturnTypeExtension]

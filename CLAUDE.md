@@ -50,6 +50,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | v0.14.0 |
 | `ForbidArrayFillableModelRule` | ADR-0019 | `forbidArrayFillableModel.massAssignmentDeclared` | Unreleased |
 | `ForbidPreviousExceptionChainRule` | NEN 7510 / AVG | `forbidPreviousExceptionChain.chained` | Unreleased |
+| `ForbidDeadCommandParametersRule` | War-room §Explicit over implicit (#1) | `forbidDeadCommandParameters.neverRegistered` | Unreleased |
 | `ConnectionTransactionReturnTypeExtension` | (type extension, no rule) | — | v0.1.0 |
 
 What each rule flags, and why, is in its class docblock and the README. What neither holds:
