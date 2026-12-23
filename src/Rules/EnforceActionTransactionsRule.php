@@ -7,6 +7,7 @@ namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Log\LogManager;
@@ -26,9 +27,11 @@ use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\If_;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use Psr\Log\LoggerInterface;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
@@ -46,7 +49,9 @@ use function is_string;
  * ($this->filesystemManager->disk()->delete(), $this->cacheManager->store()->delete()).
  *
  * An Action that runs inside its caller's transaction passes when execute() opens by refusing to run outside one:
- * its first statement is an if testing transactionLevel() === 0, as the house style writes it, whose branch ends in a throw.
+ * its first statement is an if testing transactionLevel() === 0, as the house style writes it, on a receiver declared
+ * as a database connection (a ConnectionInterface property or parameter, or a model's getConnection()), whose branch
+ * ends in a throw.
  * Saying so in a comment or docblock is not enough, since nothing then stops a caller without a transaction.
  *
  * Doctrine source: ADR-0011 (Action Class Architecture).
@@ -124,7 +129,7 @@ final class EnforceActionTransactionsRule implements Rule
         $writeCount = $this->countWriteCalls($executeMethod, $propertyTypes);
         $hasTransaction = $this->hasTransactionCall($executeMethod);
 
-        if ($writeCount >= 2 && !$hasTransaction && !$this->opensWithTransactionGuard($executeMethod)) {
+        if ($writeCount >= 2 && !$hasTransaction && !$this->opensWithTransactionGuard($executeMethod, $propertyTypes, $scope)) {
             return [
                 RuleErrorBuilder::message(
                     "Action has {$writeCount} write operations without a database transaction. "
@@ -257,11 +262,14 @@ final class EnforceActionTransactionsRule implements Rule
         return $propertyTypes;
     }
 
-    private function opensWithTransactionGuard(ClassMethod $method): bool
+    /**
+     * @param array<string, string> $propertyTypes
+     */
+    private function opensWithTransactionGuard(ClassMethod $method, array $propertyTypes, Scope $scope): bool
     {
         $first = $method->stmts[0] ?? null;
 
-        if (!$first instanceof If_ || !$this->testsForNoTransaction($first->cond)) {
+        if (!$first instanceof If_ || !$this->testsForNoTransaction($first->cond, $method, $propertyTypes, $scope)) {
             return false;
         }
 
@@ -270,14 +278,66 @@ final class EnforceActionTransactionsRule implements Rule
         return $last instanceof Expression && $last->expr instanceof Throw_;
     }
 
-    private function testsForNoTransaction(Expr $condition): bool
+    /**
+     * @param array<string, string> $propertyTypes
+     */
+    private function testsForNoTransaction(Expr $condition, ClassMethod $method, array $propertyTypes, Scope $scope): bool
     {
-        return $condition instanceof Identical
-            && $condition->left instanceof MethodCall
-            && $condition->left->name instanceof Identifier
-            && $condition->left->name->toLowerString() === self::TRANSACTION_LEVEL_METHOD
-            && $condition->right instanceof Int_
-            && $condition->right->value === 0;
+        if (
+            !$condition instanceof Identical
+            || !$condition->left instanceof MethodCall
+            || !$condition->left->name instanceof Identifier
+            || $condition->left->name->toLowerString() !== self::TRANSACTION_LEVEL_METHOD
+            || !$condition->right instanceof Int_
+            || $condition->right->value !== 0
+        ) {
+            return false;
+        }
+
+        $receiver = $this->declaredType($condition->left->var, $method, $propertyTypes, $scope);
+
+        return $receiver !== null && (new ObjectType(ConnectionInterface::class))->isSuperTypeOf($receiver)->yes();
+    }
+
+    /**
+     * The type an expression has by declaration alone: a constructor
+     * property, a parameter of the method, or a method called on either,
+     * through its declared return type. A rule on the class sees no
+     * expression types inside a method, so this is the reading it has.
+     *
+     * @param array<string, string> $propertyTypes
+     */
+    private function declaredType(Expr $expr, ClassMethod $method, array $propertyTypes, Scope $scope): ?Type
+    {
+        if ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
+            $callee = $this->declaredType($expr->var, $method, $propertyTypes, $scope);
+
+            if ($callee === null || !$callee->hasMethod($expr->name->toString())->yes()) {
+                return null;
+            }
+
+            return ParametersAcceptorSelector::combineAcceptors(
+                $callee->getMethod($expr->name->toString(), $scope)->getVariants(),
+            )->getReturnType();
+        }
+
+        $property = $this->propertyType($expr, $propertyTypes);
+
+        if ($property !== null) {
+            return new ObjectType($property);
+        }
+
+        if (!$expr instanceof Variable || !is_string($expr->name)) {
+            return null;
+        }
+
+        foreach ($method->getParams() as $param) {
+            if ($param->var instanceof Variable && $param->var->name === $expr->name && $param->type instanceof Name) {
+                return new ObjectType($param->type->toString());
+            }
+        }
+
+        return null;
     }
 
     private function hasTransactionCall(ClassMethod $method): bool

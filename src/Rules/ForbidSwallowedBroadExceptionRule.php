@@ -13,8 +13,10 @@ use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Catch_;
+use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
@@ -26,6 +28,7 @@ use Psr\Log\LoggerInterface;
 
 use function implode;
 use function in_array;
+use function is_array;
 use function mb_strtolower;
 use function sprintf;
 
@@ -49,6 +52,8 @@ use function sprintf;
  *     declared return type, native or PHPDoc, is `never`, so it always throws
  *     or exits. A nullsafe call may not run, and a generic return that only
  *     resolves to `never` (`first([])`) was never declared so; neither counts,
+ *     and nor does one inside a closure, arrow function or class the catch
+ *     only creates,
  *   - no reporting call — a call that RESOLVES to the global `report()` /
  *     `report_if()` / `report_unless()` / `logger()` / `info()` helper (a
  *     same-namespace function of that name, or an alias of another function,
@@ -127,7 +132,7 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
             return [];
         }
 
-        if ($finder->findFirst($node->stmts, static fn(Node $inner): bool => self::isNeverCall($inner, $scope)) !== null) {
+        if (self::callsNever($node->stmts, $scope)) {
             return [];
         }
 
@@ -148,6 +153,39 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
                 ->tip('Report it (report($e), Log::…), rethrow it wrapped in a domain exception, or catch the narrow type you expect. A deliberate fail-open (telemetry, the review bus, an error sink) takes an inline PHPStan ignore on ' . self::IDENTIFIER . ' with the reason.')
                 ->build(),
         ];
+    }
+
+    /**
+     * A call inside a closure, arrow function or class the catch only creates
+     * does not run there, so the search stops at those bodies.
+     *
+     * @param array<mixed> $nodes
+     */
+    private static function callsNever(array $nodes, Scope $scope): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Node) {
+                continue;
+            }
+
+            if (self::isNeverCall($node, $scope)) {
+                return true;
+            }
+
+            if ($node instanceof FunctionLike || $node instanceof ClassLike) {
+                continue;
+            }
+
+            foreach ($node->getSubNodeNames() as $name) {
+                $sub = $node->{$name};
+
+                if (self::callsNever(is_array($sub) ? $sub : [$sub], $scope)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static function isNeverCall(Node $node, Scope $scope): bool

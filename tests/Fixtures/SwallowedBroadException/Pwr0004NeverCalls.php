@@ -76,6 +76,62 @@ final class Pwr0004NeverCalls
         }
     }
 
+    public function onlyCreatesAClosure(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $reject = function(): never {
+                $this->reject('fetch failed');
+            };
+        }
+    }
+
+    public function onlyCreatesAnArrowFunction(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $reject = fn() => $this->reject('fetch failed');
+        }
+    }
+
+    public function onlyCreatesAClass(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            $rejecter = new class {
+                public function now(): void
+                {
+                    pwr0004_refuse();
+                }
+            };
+        }
+    }
+
+    public function invokesAClosureThatNeverReturns(): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            (function(): never {
+                $this->reject('fetch failed');
+            })();
+        }
+    }
+
+    public function rejectsInsideACondition(bool $strict): void
+    {
+        try {
+            $this->service->fetch();
+        } catch (Throwable) {
+            if ($strict) {
+                $this->reject('fetch failed');
+            }
+        }
+    }
+
     public function note(string $reason): void {}
 
     public function reject(string $reason): never

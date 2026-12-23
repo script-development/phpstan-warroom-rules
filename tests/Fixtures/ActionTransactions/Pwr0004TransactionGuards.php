@@ -5,12 +5,30 @@ declare(strict_types = 1);
 namespace App\Actions\Pwr0004Guards;
 
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 final readonly class Pwr0004GuardOnAModelPropertysConnection
 {
     public function __construct(
         private Pwr0004Record $sequenceModel,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->sequenceModel->getConnection()->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardOnAnEloquentModelsConnection
+{
+    public function __construct(
+        private Pwr0004EloquentRecord $sequenceModel,
     ) {}
 
     public function execute(object $a, object $b): void
@@ -193,6 +211,36 @@ final readonly class Pwr0004GuardOnAnotherCount
     }
 }
 
+final readonly class Pwr0004GuardOnAnUnrelatedReceiver
+{
+    public function __construct(
+        private Pwr0004PendingWork $pendingWork,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->pendingWork->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
+final readonly class Pwr0004GuardOnAnUntypedParameter
+{
+    public function execute($connection, object $b): void
+    {
+        if ($connection->transactionLevel() === 0) {
+            throw new RuntimeException('Runs inside the caller\'s transaction.');
+        }
+
+        $connection->save();
+        $b->save();
+    }
+}
+
 /**
  * Runs inside the caller's transaction.
  */
@@ -226,3 +274,13 @@ final class Pwr0004Record
         return true;
     }
 }
+
+final class Pwr0004PendingWork
+{
+    public function transactionLevel(): int
+    {
+        return 1;
+    }
+}
+
+final class Pwr0004EloquentRecord extends Model {}
