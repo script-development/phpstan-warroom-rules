@@ -127,6 +127,20 @@ final class ForbidSentinelFallbackOnNarrowingHelperRuleTest extends RuleTestCase
         );
     }
 
+    public function testIgnoresFalseReturnedByAReaderThatRefusesWithFalse(): void
+    {
+        $this->analyse(
+            [self::STUBS, __DIR__ . '/../Fixtures/SentinelFallbackOnNarrowingHelper/TypedRefusalFallback.php'],
+            [
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', '0'), 22],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 28],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 36],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 43],
+                [sprintf(self::MESSAGE, 'App\Support\LeafReader::number', '??', 'false'), 49],
+            ],
+        );
+    }
+
     public function testIgnoresNullValuedConstantFallback(): void
     {
         // A constant whose value is null is `?? null` by name — it preserves

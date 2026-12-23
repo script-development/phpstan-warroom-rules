@@ -167,7 +167,7 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
         // before any call reflection.
         $sentinel = $this->describeSentinel($fallback, $scope);
 
-        if ($sentinel === null) {
+        if ($sentinel === null || $this->isDeclaredRefusal($fallback, $scope)) {
             return [];
         }
 
@@ -231,6 +231,30 @@ final class ForbidSentinelFallbackOnNarrowingHelperRule implements Rule
         }
 
         return null;
+    }
+
+    /**
+     * `false` from a function declared to return `false` but never `true`
+     * (`false|int|null`) is its typed refusal, not a plausible value. A closure
+     * returns to itself, so there the fallback is judged as anywhere else.
+     * Without a parent node, a `?? false` such a function does not return is
+     * let through too.
+     */
+    private function isDeclaredRefusal(Expr $fallback, Scope $scope): bool
+    {
+        if (!$scope->getType($fallback)->isFalse()->yes() || $scope->isInAnonymousFunction()) {
+            return false;
+        }
+
+        $function = $scope->getFunction();
+
+        if ($function === null) {
+            return false;
+        }
+
+        $returnType = $function->getVariants()[0]->getReturnType();
+
+        return $returnType->isTrue()->no() && !$returnType->isFalse()->no();
     }
 
     /**
