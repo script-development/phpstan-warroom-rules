@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use ScriptDevelopment\PhpstanWarroomRules\Collectors\ResourceDataValidatorCollector;
@@ -170,28 +172,11 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
         );
     }
 
-    public function testBaseClassAbsentFromTreeIsNoOp(): void
+    public function testDefaultBaseClassAbsentFromTreeIsNoOp(): void
     {
-        // The unknown-base-class no-op (queue #112). The rule is configured with
-        // a base FQCN that is absent from every analysed tree. The violator
-        // fixture structurally extends the (stubbed) real ResourceData base, but
-        // because the CONFIGURED base `App\Absent\NonExistentResourceDataBase`
-        // does not exist, the migrated `isSubclassOfClass()` resolution path
-        // takes the `hasClass()`-false branch and silently no-ops — reproducing
-        // the deprecated `isSubclassOf(string)` false return exactly (its body:
-        // `if (!hasClass($fqcn)) return false;`). This is the load-bearing
-        // "consumers analysing non-Laravel trees are unaffected" guarantee: a
-        // tree lacking the configured base never fires the rule.
-        //
-        // A bogus-base FQCN is used rather than omitting the stub: RuleTestCase
-        // analyses share ONE PHP process, so a stub required by an earlier test
-        // leaks `App\Http\Resources\ResourceData` into runtime reflection for
-        // every later test, making "omit the stub" order-dependent and unsound.
-        // An always-absent FQCN is deterministic.
-        $this->collectorOverride = new ResourceDataValidatorCollector(
-            $this->createReflectionProvider(),
-            'App\Absent\NonExistentResourceDataBase',
-        );
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->collectorOverride = new ResourceDataValidatorCollector($reflectionProvider);
 
         $this->analyse(
             [
@@ -200,6 +185,40 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [],
         );
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Http\\Resources\\ResourceData' names no class.");
+
+        new ResourceDataValidatorCollector($reflectionProvider, 'App\Http\Resources\ResourceData');
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->collectorOverride = new ResourceDataValidatorCollector($reflectionProvider, self::getContainer()->getParameter('resourceDataBaseClass'));
+
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/ViolatorResource.php',
+            ],
+            [],
+        );
+    }
+
+    public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Absent\\NonExistentResourceDataBase' names no class.");
+
+        new ResourceDataValidatorCollector($this->createReflectionProvider(), 'App\Absent\NonExistentResourceDataBase');
     }
 
     /**

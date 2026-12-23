@@ -103,6 +103,8 @@ final class EnforceFormRequestToDtoRule implements Rule
 
     private const string METHOD_NAME_PATTERN = '/\A[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*\z/';
 
+    private string $formRequestBaseClass;
+
     /** @var list<string> */
     private array $dtoMethodNames;
 
@@ -118,16 +120,21 @@ final class EnforceFormRequestToDtoRule implements Rule
      */
     public function __construct(
         private ReflectionProvider $reflectionProvider,
-        private string $formRequestBaseClass = FormRequest::class,
+        ?string $formRequestBaseClass = null,
         private array $exemptClasses = [],
         array $dtoMethodNames = [],
     ) {
+        if ($formRequestBaseClass !== null && !$reflectionProvider->hasClass($formRequestBaseClass)) {
+            throw new InvalidArgumentException(sprintf("formRequestBaseClass '%s' names no class. A base that does not exist switches the rule off, so it is refused rather than skipped.", $formRequestBaseClass));
+        }
+
         foreach ($dtoMethodNames as $name) {
             if (preg_match(self::METHOD_NAME_PATTERN, $name) !== 1) {
                 throw new InvalidArgumentException(sprintf("formRequestToDtoMethodNames entry '%s' is not a method name (e.g. 'toFilterDto'). A malformed entry would accept no method, so it is refused rather than skipped.", $name));
             }
         }
 
+        $this->formRequestBaseClass = $formRequestBaseClass ?? FormRequest::class;
         $this->dtoMethodNames = [...self::DTO_METHOD_NAMES, ...$dtoMethodNames];
     }
 
