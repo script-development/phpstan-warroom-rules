@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.
 - `ci.yml` and `release.yml` set `permissions: contents: read` for the whole workflow, so a job's token can read the repository and nothing more whatever the repository's default; `release.yml`'s `release` job keeps its own `contents: write` to create the GitHub release. **Versioning:** none.
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
