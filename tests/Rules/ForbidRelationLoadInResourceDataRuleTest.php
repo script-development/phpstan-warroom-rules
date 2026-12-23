@@ -26,6 +26,17 @@ final class ForbidRelationLoadInResourceDataRuleTest extends RuleTestCase
         $this->analyse([self::BASE_STUBS, self::FIXTURES . 'LoadsItself.php'], $this->loadsItselfErrors());
     }
 
+    public function testFlagsAUnionWithAModelOrCollectionMember(): void
+    {
+        $this->analyse(
+            [self::BASE_STUBS, self::FIXTURES . 'LoadsThroughAUnion.php'],
+            [
+                [$this->message('App\Http\Resources\LoadsThroughAUnion', 'load'), 20],
+                [$this->message('App\Http\Resources\LoadsThroughAUnion', 'load'), 21],
+            ],
+        );
+    }
+
     public function testIgnoresReadsAndLoadsOnOtherTypes(): void
     {
         $this->analyse([self::BASE_STUBS, self::FIXTURES . 'ReadsLoadedRelations.php'], []);

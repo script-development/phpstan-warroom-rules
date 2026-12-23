@@ -16,7 +16,9 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\UnionType;
 
 use function array_map;
 use function in_array;
@@ -40,7 +42,8 @@ use function sprintf;
  * nothing when the caller did its job, and runs a query per row when it
  * did not. The receiver is matched by type, so a relation read from the model
  * and a collection built in the class count, and a `load()` on anything that
- * is not an Eloquent model or collection does not.
+ * is not an Eloquent model or collection does not. A union counts when one of
+ * its members is a model or collection.
  *
  * A nullsafe call (`?->load()`) is read through the `MethodCall` PHPStan
  * builds for it, so it is reported once. A dynamic name (`->{'load'}()`) is
@@ -95,12 +98,7 @@ final class ForbidRelationLoadInResourceDataRule implements Rule
             return [];
         }
 
-        $receiver = TypeCombinator::removeNull($scope->getType($node->var));
-
-        if (
-            !(new ObjectType(Model::class))->isSuperTypeOf($receiver)->yes()
-            && !(new ObjectType(Collection::class))->isSuperTypeOf($receiver)->yes()
-        ) {
+        if (!self::canBeAModelOrCollection(TypeCombinator::removeNull($scope->getType($node->var)))) {
             return [];
         }
 
@@ -115,6 +113,17 @@ final class ForbidRelationLoadInResourceDataRule implements Rule
                 ->line($node->getStartLine())
                 ->build(),
         ];
+    }
+
+    private static function canBeAModelOrCollection(Type $receiver): bool
+    {
+        foreach ($receiver instanceof UnionType ? $receiver->getTypes() : [$receiver] as $branch) {
+            if ((new ObjectType(Model::class))->isSuperTypeOf($branch)->yes() || (new ObjectType(Collection::class))->isSuperTypeOf($branch)->yes()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function loadMethod(MethodCall $node, Scope $scope): ?string
