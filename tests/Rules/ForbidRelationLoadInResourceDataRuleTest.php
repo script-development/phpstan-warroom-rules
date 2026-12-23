@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidRelationLoadInResourceDataRule;
@@ -60,14 +62,32 @@ final class ForbidRelationLoadInResourceDataRuleTest extends RuleTestCase
         );
     }
 
-    public function testBaseClassAbsentFromTreeIsNoOp(): void
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
     {
-        $this->ruleOverride = new ForbidRelationLoadInResourceDataRule(
-            $this->createReflectionProvider(),
-            'App\Absent\NonExistentResourceDataBase',
-        );
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new ForbidRelationLoadInResourceDataRule($reflectionProvider, self::getContainer()->getParameter('resourceDataBaseClass'));
 
         $this->analyse([self::BASE_STUBS, self::FIXTURES . 'LoadsItself.php'], []);
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Http\\Resources\\ResourceData' names no class.");
+
+        new ForbidRelationLoadInResourceDataRule($reflectionProvider, 'App\Http\Resources\ResourceData');
+    }
+
+    public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("resourceDataBaseClass 'App\\Absent\\NonExistentResourceDataBase' names no class.");
+
+        new ForbidRelationLoadInResourceDataRule($this->createReflectionProvider(), 'App\Absent\NonExistentResourceDataBase');
     }
 
     public function testRuleResolvesFromExtensionNeonAndFires(): void

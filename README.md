@@ -138,6 +138,8 @@ parameters:
     resourceDataBaseClass: 'App\Resources\BaseResource'
 ```
 
+A class named here that does not exist stops analysis, the default's own name included. Left unset, the rule takes the default, and a tree that lacks it leaves the rule silent.
+
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching — a class named `ResourceData` in an unrelated namespace will not be matched. Compliant call shapes are `self::validateRelationsLoaded($model)`, `static::validateRelationsLoaded($model)`, and `$this->validateRelationsLoaded($model)` — the production base method is `protected static`, but the instance form is also accepted for compatibility with the source-of-truth Pest arch test's permissive matcher. Empty-array constants (`EAGER_LOAD_COUNT = []`) do not fire — they are no-ops.
 
 A class whose ancestor, up to and including the base, declares a final `from()` that calls `validateRelationsLoaded()` is not reported: a base whose final `from()` calls a private validator validates every subclass, and no subclass can override `from()` or make the call itself. A non-final `from()` does not count, since a subclass can override it, and neither does another final method that makes the call. An ancestor outside the analysed paths is not read.
@@ -152,6 +154,8 @@ The rule scopes to concrete classes extending `Illuminate\Foundation\Http\FormRe
 parameters:
     formRequestBaseClass: 'App\Http\Requests\BaseFormRequest'
 ```
+
+A class named here that does not exist stops analysis, the default's own name included. Left unset, the rule takes the default, and a tree that lacks it leaves the rule silent.
 
 Inheritance is matched via PHPStan reflection (FQCN ancestor traversal), not short-name matching. Abstract classes never fire — a per-territory abstract `BaseFormRequest` intermediate is exempt by shape, not by name. A `toDto()` or `toDtos()` declared on a parent class or provided by a trait satisfies the contract (mirroring the source-of-truth entreezuil Pest arch test's `method_exists()` matcher).
 
@@ -230,7 +234,7 @@ parameters:
         - 'App\Http\Controllers'
 ```
 
-A class is in scope when its namespace equals **any** listed prefix or continues it across a `\` separator, so canonical sub-namespaces (kendo's `App\Http\Controllers\Central\*`) are covered by the default automatically while `App\Http\ControllersLegacy` is not. A trailing `\` on a configured prefix is ignored.
+A class is in scope when its namespace equals **any** listed prefix or continues it across a `\` separator, so canonical sub-namespaces (kendo's `App\Http\Controllers\Central\*`) are covered by the default automatically while `App\Http\ControllersLegacy` is not. A trailing `\` on a configured prefix is ignored. Nothing checks that a prefix matches any class: one that matches none, such as a typo, leaves the four rules silent there without a word.
 
 #### Covering sub-namespaced controllers
 
@@ -268,6 +272,8 @@ parameters:
         - 'OutboundLog'
         - 'McpLog'
 ```
+
+Nothing checks that a prefix or suffix matches any class: one that matches none, such as a typo, finds no audit model and the rule stays silent without a word.
 
 Configuration expresses **patterns**, never enumerated class names — no consumer class name is ever hardcoded in the rule body, and a non-model class named `*AuditLog` (a DTO, a service) is excluded by the Eloquent `Model` type gate.
 
@@ -435,6 +441,8 @@ parameters:
         - 'App\Actions\Invoice\MarkInvoiceFailed::execute'
 ```
 
+An entry that is not a `FQCN::method` signature, or whose class does not exist, stops analysis. The built-in sink is not checked, so a tree without `laravel/mcp` runs as before.
+
 A signature matches BOTH call forms — a static call whose resolved class equals the FQCN, and an instance call whose receiver is a subtype of the FQCN — so an injected persist sink is caught without a rule change. A sink naming a Laravel facade (`Illuminate\Support\Facades\Response::make`) also matches the facade's service injected in its place (`$this->responseFactory->make(...)`).
 
 **Server-side logging is never flagged** — `Log::`, `logger()->`, PSR `LoggerInterface` log-level calls, and `report()` are the remediation. Log the raw message; return a stable, app-authored message to the client:
@@ -521,7 +529,7 @@ parameters:
         - 'Domain\Import'
 ```
 
-Matching is namespace-BOUNDARY aware — `App` and `App\` behave identically, and `Application\Foo` is never swept in by the `App` default. The prefix gate is also what keeps builtins and vendor code out of scope: `filter_var($x, FILTER_VALIDATE_EMAIL) ?? ''` never fires, because a vendor helper's null contract is not ours to reason about.
+Matching is namespace-BOUNDARY aware — `App` and `App\` behave identically, and `Application\Foo` is never swept in by the `App` default. The prefix gate is also what keeps builtins and vendor code out of scope: `filter_var($x, FILTER_VALIDATE_EMAIL) ?? ''` never fires, because a vendor helper's null contract is not ours to reason about. Nothing checks that a prefix matches any class: one that matches none, such as a typo, leaves the rule silent there without a word.
 
 `?? null` is never flagged — it hands the failure signal to the caller, which is the point. A non-literal fallback (`?? $default`, `?? $this->fetch($leaf)`) is a deliberate miss, as is a helper result laundered through a variable before the coalesce.
 

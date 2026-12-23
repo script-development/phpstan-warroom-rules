@@ -4,7 +4,9 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use Illuminate\Foundation\Http\FormRequest;
 use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -289,28 +291,14 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
         );
     }
 
-    public function testBaseClassAbsentFromTreeIsNoOp(): void
+    public function testDefaultBaseClassAbsentFromTreeIsNoOp(): void
     {
-        // The unknown-base-class no-op (queue #112). The rule is configured with
-        // a base FQCN that is absent from every analysed tree. The violator
-        // fixture structurally extends the (stubbed) real FormRequest base, but
-        // because the CONFIGURED base `App\Absent\NonExistentFormRequestBase`
-        // does not exist, the migrated `isSubclassOfClass()` resolution path
-        // takes the `hasClass()`-false branch and silently no-ops — reproducing
-        // the deprecated `isSubclassOf(string)` false return exactly (its body:
-        // `if (!hasClass($fqcn)) return false;`). This is the load-bearing
-        // "consumers analysing non-Laravel trees are unaffected" guarantee: a
-        // tree lacking the configured base never fires the rule.
-        //
-        // A bogus-base FQCN is used rather than omitting the framework stub:
-        // RuleTestCase analyses share ONE PHP process, so a stub required by an
-        // earlier test leaks `Illuminate\Foundation\Http\FormRequest` into
-        // runtime reflection for every later test, making "omit the stub"
-        // order-dependent and unsound. An always-absent FQCN is deterministic.
-        $this->ruleOverride = new EnforceFormRequestToDtoRule(
-            $this->createReflectionProvider(),
-            'App\Absent\NonExistentFormRequestBase',
-        );
+        // A tree without the default base, such as a non-Laravel one, never
+        // fires the rule. The fixture stubs are classmapped, so the default can
+        // only be made absent through the reflection provider.
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($reflectionProvider);
 
         $this->analyse(
             [
@@ -319,6 +307,34 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
             ],
             [],
         );
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestBaseClass 'Illuminate\\Foundation\\Http\\FormRequest' names no class.");
+
+        new EnforceFormRequestToDtoRule($reflectionProvider, FormRequest::class);
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($reflectionProvider, self::getContainer()->getParameter('formRequestBaseClass'));
+
+        $this->analyse([self::STUBS, __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php'], []);
+    }
+
+    public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestBaseClass 'App\\Absent\\NonExistentFormRequestBase' names no class.");
+
+        new EnforceFormRequestToDtoRule($this->createReflectionProvider(), 'App\Absent\NonExistentFormRequestBase');
     }
 
     /**

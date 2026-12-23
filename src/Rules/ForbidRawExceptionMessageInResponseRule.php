@@ -17,6 +17,7 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -171,17 +172,25 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
     /**
      * @param list<string> $rawExceptionMessageSinks    `FQCN::method` sinks added
      *                                                  to the default; a malformed
-     *                                                  entry throws
+     *                                                  entry, or one naming no
+     *                                                  class, throws
      * @param list<string> $safeMessageExceptionClasses see the class docblock
      */
     public function __construct(
+        ReflectionProvider $reflectionProvider,
         array $rawExceptionMessageSinks = [],
         private readonly array $safeMessageExceptionClasses = [],
     ) {
-        $this->sinks = [];
+        $this->sinks = [$this->parseSinkSignature(self::DEFAULT_SINK)];
 
-        foreach ([self::DEFAULT_SINK, ...$rawExceptionMessageSinks] as $signature) {
-            $this->sinks[] = $this->parseSinkSignature($signature);
+        foreach ($rawExceptionMessageSinks as $signature) {
+            $sink = $this->parseSinkSignature($signature);
+
+            if (!$reflectionProvider->hasClass($sink['class'])) {
+                throw new InvalidArgumentException(sprintf("rawExceptionMessageSinks entry '%s' names no class. A sink on a class that does not exist arms nothing, so it is refused rather than skipped.", $signature));
+            }
+
+            $this->sinks[] = $sink;
         }
     }
 
