@@ -49,6 +49,11 @@ namespace Symfony\Component\HttpKernel\Exception;
 
 interface HttpExceptionInterface {}
 
+namespace Illuminate\Validation;
+
+// `ForbidValidationExceptionInActionsRule` names it; `illuminate/validation` is not a dependency either.
+class ValidationException {}
+
 namespace Illuminate\Session;
 
 // `Support\FacadeServices` names it; `illuminate/session` is not a dependency either.
