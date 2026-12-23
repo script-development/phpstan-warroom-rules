@@ -24,11 +24,8 @@ use function is_array;
 
 /**
  * Records, for `EnforceResourceDataValidatorOptInRule`, each class that
- * declares a final method calling `validateRelationsLoaded()`, and each
- * subclass of the configured base that declares a non-empty `EAGER_LOAD`,
- * `EAGER_LOAD_COUNT` or `EAGER_LOAD_SUM` and makes no such call itself. The
- * rule needs both: a subclass cannot override its ancestor's final method,
- * and a rule on one class cannot read another class's method bodies.
+ * declares a final method calling `validateRelationsLoaded()`, and each class
+ * the rule reports unless one of its ancestors is such a class.
  *
  * @phpstan-type Candidate array{constants: list<string>, ancestors: list<string>, line: int}
  * @phpstan-type Collected array{class: string, validatesInFinalMethod: bool, candidate: Candidate|null}
