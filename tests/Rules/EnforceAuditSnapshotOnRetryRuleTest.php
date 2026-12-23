@@ -180,6 +180,46 @@ final class EnforceAuditSnapshotOnRetryRuleTest extends RuleTestCase
         );
     }
 
+    public function testActionInjectingAUnionThatHoldsALoggerSeamIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughUnionSeam.php'],
+            [
+                [self::EXPECTED_MESSAGE, 19],
+            ],
+        );
+    }
+
+    public function testActionInjectingASeamWhoseLoggerIsAUnionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionThroughSeamWithUnionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 30],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInANullableUnionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithUnionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 21],
+            ],
+        );
+    }
+
+    public function testActionInjectingALoggerInAnIntersectionIsFlagged(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/AuditSnapshotOnRetry/WidenActionWithIntersectionLogger.php'],
+            [
+                [self::EXPECTED_MESSAGE, 25],
+            ],
+        );
+    }
+
     public function testActionInjectingAHelperWithoutLoggerIsOutOfScope(): void
     {
         $this->analyse(

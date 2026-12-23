@@ -23,7 +23,10 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use ReflectionIntersectionType;
 use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function explode;
@@ -211,14 +214,35 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
         $typeNames = [];
 
         foreach ($constructor->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if ($type instanceof ReflectionNamedType) {
-                $typeNames[] = $type->getName();
-            }
+            $typeNames = [...$typeNames, ...$this->typeNamesOf($parameter->getType())];
         }
 
         return $typeNames;
+    }
+
+    /**
+     * Every member of a union or intersection is read: the injected object
+     * may be any union member, and is every intersection member.
+     *
+     * @return list<string>
+     */
+    private function typeNamesOf(?ReflectionType $type): array
+    {
+        if ($type instanceof ReflectionNamedType) {
+            return [$type->getName()];
+        }
+
+        if (!$type instanceof ReflectionUnionType && !$type instanceof ReflectionIntersectionType) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($type->getTypes() as $member) {
+            $names = [...$names, ...$this->typeNamesOf($member)];
+        }
+
+        return $names;
     }
 
     private function isEntityAuditLogger(string $typeName): bool
