@@ -331,6 +331,7 @@ final class ForbidRawExceptionMessageInResponseRuleTest extends RuleTestCase
     {
         yield 'as resolved' => ['App\Support\InvoiceLog::recordError'];
         yield 'leading backslash' => ['\App\Support\InvoiceLog::recordError'];
+        yield 'class in another case' => ['app\support\INVOICELOG::recordError'];
     }
 
     #[DataProvider('staticSinkSpellings')]

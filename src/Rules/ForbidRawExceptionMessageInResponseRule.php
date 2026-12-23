@@ -263,7 +263,7 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
             }
 
             if ($node instanceof StaticCall) {
-                if ($node->class instanceof Name && $scope->resolveName($node->class) === $sink['class']) {
+                if ($node->class instanceof Name && mb_strtolower($scope->resolveName($node->class)) === mb_strtolower($sink['class'])) {
                     return true;
                 }
 
