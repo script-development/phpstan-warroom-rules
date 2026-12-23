@@ -19,18 +19,24 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use PHPStan\Type\Constant\ConstantIntegerType;
+use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
+use function array_filter;
 use function array_key_exists;
+use function array_unique;
+use function array_values;
+use function count;
 use function implode;
 use function in_array;
 use function mb_strrpos;
 use function mb_strtolower;
 use function mb_substr;
+use function min;
 use function sprintf;
 
 /**
@@ -102,10 +108,10 @@ use function sprintf;
  *     `int` before it calls `create()`. They are on `NON_DECODING_FACTORIES`,
  *     and the allowlist gate proves the claim by CALLING them.
  *   - An unpacked argument whose element at the slot cannot be read at all —
- *     a `Traversable` spread, or an earlier spread of unknown length that the
- *     slot sits behind. Neither offsets nor a length are available, so the
- *     rule declines rather than guessing, the same call it makes on a dynamic
- *     class expression. Accepted false negative, pinned by fixture.
+ *     a `Traversable` spread, or one the slot sits behind. Neither an order nor
+ *     a length is available, so the rule declines rather than guessing, the
+ *     same call it makes on a dynamic class expression. Accepted false
+ *     negative, pinned by fixture.
  *   - Any listed call whose decoded slot is absent or provably not a string
  *     (see the gate above): zero-argument construction and factories, integer
  *     components, `null`, an existing `DateTimeInterface` value.
@@ -502,7 +508,16 @@ final class ForbidAdHocDateParsingRule implements Rule
         // index is counted rather than read off the argument list. Counting
         // rather than refusing whenever ANY argument is named or unpacked keeps
         // `parse($raw, timezone: 'UTC')` covered.
-        $index = 0;
+        //
+        // PHP numbers an unpacked array's elements from where the unpack
+        // starts, in their order, whatever their integer keys: `parse(...[1 =>
+        // $raw])` decodes `$raw`. So the pass keeps every position an argument
+        // can start at, and an array whose length varies moves the next one to
+        // each position it can land on. Every value that can reach the slot is
+        // a candidate.
+        $starts = [0];
+        $openFrom = null;
+        $candidates = [];
 
         foreach ($args as $argument) {
             if ($argument->name !== null) {
@@ -517,44 +532,119 @@ final class ForbidAdHocDateParsingRule implements Rule
                 continue;
             }
 
+            $type = $scope->getType($argument->value);
+
             if (!$argument->unpack) {
-                if ($index === $position) {
-                    return $scope->getType($argument->value);
+                if ($starts === [$position]) {
+                    return $type;
                 }
 
-                $index++;
+                $starts = [$starts[0] + 1];
 
                 continue;
             }
 
-            $unpacked = $scope->getType($argument->value);
+            // A Traversable has neither an order the analyser knows nor a
+            // length, so nothing can be said about which value lands where:
+            // the read stops, as it does on a dynamic class expression.
+            if ($type->isArray()->no()) {
+                break;
+            }
 
-            if ($position >= $index) {
-                $offset = new ConstantIntegerType($position - $index);
+            $arrays = $type->isConstantArray()->yes() ? $type->getConstantArrays() : [];
 
-                // Not provably absent is the same direction the gate itself
-                // takes: an array with no element information yields `mixed`
-                // here and therefore FIRES, because an unpacked
-                // `$request->input()` bag is exactly the input the boundary
-                // type exists to pin down.
-                if (!$unpacked->hasOffsetValueType($offset)->no()) {
-                    return $unpacked->getOffsetValueType($offset);
+            // An array with no known shape fills an unknown number of slots
+            // with values of its value type: `mixed` for an untyped bag, which
+            // FIRES, because an unpacked `$request->input()` bag is exactly
+            // the input the boundary type exists to pin down.
+            if ($arrays === []) {
+                $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
+                $starts = [];
+                $openFrom = $reach === [] ? null : min($reach);
+
+                if ($openFrom !== null) {
+                    $candidates[] = $type->getIterableValueType();
+                }
+
+                continue;
+            }
+
+            $nextStarts = [];
+            $nextOpenFrom = null;
+
+            foreach ($arrays as $array) {
+                foreach ($array->getAllArrays() as $shape) {
+                    $values = self::positionalValues($shape);
+                    $at = static fn(int $i): Type => $shape->isKeyOrderKnown() ? $values[$i] : TypeCombinator::union(...$values);
+                    $extra = self::unsealedPositionalValue($shape);
+                    $ends = $openFrom === null ? [] : [$openFrom + count($values)];
+
+                    foreach ($starts as $start) {
+                        if ($position - $start < count($values)) {
+                            $candidates[] = $at($position - $start);
+                        } elseif ($extra !== null) {
+                            $candidates[] = $extra;
+                        }
+
+                        if ($extra === null) {
+                            $nextStarts[] = $start + count($values);
+                        } else {
+                            $ends[] = $start + count($values);
+                        }
+                    }
+
+                    if ($openFrom !== null) {
+                        foreach ($values as $i => $value) {
+                            if ($openFrom + $i <= $position) {
+                                $candidates[] = $at($i);
+                            }
+                        }
+
+                        if ($extra !== null && $openFrom + count($values) <= $position) {
+                            $candidates[] = $extra;
+                        }
+                    }
+
+                    if ($ends !== []) {
+                        $nextOpenFrom = min([...($nextOpenFrom === null ? [] : [$nextOpenFrom]), ...$ends]);
+                    }
                 }
             }
 
-            $size = $unpacked->getArraySize();
-
-            // The slot is past this array. Skipping it needs its LENGTH, which
-            // only a constant array has; otherwise every later position is
-            // unknowable and there is nothing further to say.
-            if (!$size instanceof ConstantIntegerType) {
-                return null;
-            }
-
-            $index += $size->getValue();
+            $starts = array_values(array_unique(array_filter($nextStarts, static fn(int $start): bool => $start <= $position)));
+            $openFrom = $nextOpenFrom !== null && $nextOpenFrom <= $position ? $nextOpenFrom : null;
         }
 
-        return null;
+        return $candidates === [] ? null : TypeCombinator::union(...$candidates);
+    }
+
+    /**
+     * The value type of an unsealed shape's extra elements, which PHP passes
+     * after its listed ones, or null when it has none.
+     */
+    private static function unsealedPositionalValue(ConstantArrayType $shape): ?Type
+    {
+        $unsealed = $shape->isUnsealed()->yes() ? $shape->getUnsealedTypes() : null;
+
+        return $unsealed === null ? null : $unsealed[1];
+    }
+
+    /**
+     * The values an unpacked shape passes by position, in its key order.
+     *
+     * @return list<Type>
+     */
+    private static function positionalValues(ConstantArrayType $shape): array
+    {
+        $values = [];
+
+        foreach ($shape->getKeyTypes() as $i => $key) {
+            if ($key->isInteger()->yes()) {
+                $values[] = $shape->getValueTypes()[$i];
+            }
+        }
+
+        return $values;
     }
 
     /**

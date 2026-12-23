@@ -772,6 +772,12 @@ final class ForbidAdHocDateParsingRuleTest extends RuleTestCase
                 [self::expected('CarbonImmutable::parse()'), 76],
                 [self::expected('Carbon::createFromFormat()'), 89],
                 [self::expected('Carbon::createFromLocaleFormat()'), 101],
+                [self::expected('CarbonImmutable::parse()'), 149],
+                [self::expected('Carbon::createFromFormat()'), 154],
+                [self::expected('Carbon::createFromFormat()'), 162],
+                [self::expected('CarbonImmutable::parse()'), 170],
+                [self::expected('CarbonImmutable::parse()'), 178],
+                [self::expected('Carbon::createFromFormat()'), 186],
             ],
         );
     }
