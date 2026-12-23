@@ -37,6 +37,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
@@ -404,7 +405,7 @@ final class EnforceAuditTransactionScopeRule implements Rule
         }
 
         if ($node instanceof StaticCall) {
-            $onConnection = $node->class instanceof Name && $scope->resolveName($node->class) === DB::class;
+            $onConnection = $node->class instanceof Name && ClassName::is($scope->resolveName($node->class), DB::class);
         } else {
             $onConnection = $node->var instanceof PropertyFetch
                 && $node->var->var instanceof Variable
@@ -456,7 +457,7 @@ final class EnforceAuditTransactionScopeRule implements Rule
             return null;
         }
 
-        $methods = self::BLOCKLISTED_METHODS[$propertyType]
+        $methods = ClassName::find($propertyType, self::BLOCKLISTED_METHODS)
             ?? self::BLOCKLISTED_METHODS[FacadeServices::facadeOf(new ObjectType($propertyType)) ?? '']
             ?? null;
 
@@ -486,12 +487,9 @@ final class EnforceAuditTransactionScopeRule implements Rule
         }
 
         $resolvedClass = $scope->resolveName($node->class);
+        $methods = ClassName::find($resolvedClass, self::BLOCKLISTED_METHODS);
 
-        if (!isset(self::BLOCKLISTED_METHODS[$resolvedClass])) {
-            return null;
-        }
-
-        if (!in_array(mb_strtolower($methodName), self::BLOCKLISTED_METHODS[$resolvedClass], true)) {
+        if ($methods === null || !in_array(mb_strtolower($methodName), $methods, true)) {
             return null;
         }
 
