@@ -19,10 +19,14 @@ use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\Nop;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use ReflectionIntersectionType;
 use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function explode;
@@ -46,9 +50,13 @@ use function str_starts_with;
  * landed via PRs emmie #187, entreezuil #139, ublgenie #166, kendo #1029
  * across 2026-04-30 -> 2026-05-01).
  *
- * Scope: classes under `App\Actions\*` whose constructor injects an
- * entity audit logger (class short-name ends with `AuditLogger` and is
- * not `AuditLogger` / `AiOutboundLogger` / `AiMcpLogger`).
+ * Scope: classes under `App\Actions\*` or `App\Audit\*` that write entity
+ * audit rows: the constructor injects an entity audit logger, or injects a
+ * class whose constructor injects one (one hop, so an Action that hands the
+ * write to a seam owning the logger stays covered). Under `App\Audit\*` an
+ * entity audit logger's own transactions are in scope too. An entity audit
+ * logger is a class whose short name ends with `AuditLogger` and is not
+ * `AuditLogger` / `AiOutboundLogger` / `AiMcpLogger`.
  *
  * Receiver detection is type-based (`Illuminate\Database\ConnectionInterface`
  * subtype), not property-name based — territories vary in property naming
@@ -85,6 +93,13 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
         'AiMcpLogger',
     ];
 
+    private const string AUDIT_NAMESPACE = 'App\Audit';
+
+    private const array NAMESPACES = [
+        NamespacePrefix::ACTIONS,
+        self::AUDIT_NAMESPACE,
+    ];
+
     /** Allowed terminal call names for shape (b) — fresh-fetch / fresh. Lower-case, matched folded. */
     private const array FRESH_TERMINAL_METHODS = [
         'findorfail',
@@ -93,6 +108,10 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
         'find',
         'fresh',
     ];
+
+    public function __construct(
+        private readonly ReflectionProvider $reflectionProvider,
+    ) {}
 
     public function getNodeType(): string
     {
@@ -111,7 +130,7 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
 
         $namespace = $scope->getNamespace();
 
-        if ($namespace === null || !NamespacePrefix::contains(NamespacePrefix::ACTIONS, $namespace)) {
+        if ($namespace === null || !NamespacePrefix::containsAny(self::NAMESPACES, $namespace)) {
             return [];
         }
 
@@ -121,7 +140,7 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
             return [];
         }
 
-        if (!$this->classInjectsEntityAuditLogger($classReflection)) {
+        if (!$this->writesEntityAudit($classReflection, $namespace)) {
             return [];
         }
 
@@ -152,43 +171,87 @@ final class EnforceAuditSnapshotOnRetryRule implements Rule
         ];
     }
 
+    private function writesEntityAudit(ClassReflection $classReflection, string $namespace): bool
+    {
+        if (NamespacePrefix::contains(self::AUDIT_NAMESPACE, $namespace) && $this->isEntityAuditLogger($classReflection->getName())) {
+            return true;
+        }
+
+        $injected = $this->constructorParameterTypeNames($classReflection);
+
+        foreach ($injected as $typeName) {
+            if ($this->isEntityAuditLogger($typeName)) {
+                return true;
+            }
+        }
+
+        foreach ($injected as $typeName) {
+            if (!$this->reflectionProvider->hasClass($typeName)) {
+                continue;
+            }
+
+            foreach ($this->constructorParameterTypeNames($this->reflectionProvider->getClass($typeName)) as $hopTypeName) {
+                if ($this->isEntityAuditLogger($hopTypeName)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /**
-     * Discovery filter: at least one constructor parameter must be typed
-     * with a class whose short name ends in `AuditLogger` and is not one
-     * of the excluded channel/abstract loggers.
+     * @return list<string>
      */
-    private function classInjectsEntityAuditLogger(ClassReflection $classReflection): bool
+    private function constructorParameterTypeNames(ClassReflection $classReflection): array
     {
         $constructor = $classReflection->getNativeReflection()->getConstructor();
 
         if ($constructor === null) {
-            return false;
+            return [];
         }
+
+        $typeNames = [];
 
         foreach ($constructor->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if (!$type instanceof ReflectionNamedType) {
-                continue;
-            }
-
-            $typeName = $type->getName();
-
-            $parts = explode('\\', $typeName);
-            $shortName = mb_ltrim((string) end($parts), '\\');
-
-            if (!str_ends_with($shortName, 'AuditLogger')) {
-                continue;
-            }
-
-            if (in_array($shortName, self::EXCLUDED_LOGGER_SHORT_NAMES, true)) {
-                continue;
-            }
-
-            return true;
+            $typeNames = [...$typeNames, ...$this->typeNamesOf($parameter->getType())];
         }
 
-        return false;
+        return $typeNames;
+    }
+
+    /**
+     * Every member of a union or intersection is read: the injected object
+     * may be any union member, and is every intersection member.
+     *
+     * @return list<string>
+     */
+    private function typeNamesOf(?ReflectionType $type): array
+    {
+        if ($type instanceof ReflectionNamedType) {
+            return [$type->getName()];
+        }
+
+        if (!$type instanceof ReflectionUnionType && !$type instanceof ReflectionIntersectionType) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($type->getTypes() as $member) {
+            $names = [...$names, ...$this->typeNamesOf($member)];
+        }
+
+        return $names;
+    }
+
+    private function isEntityAuditLogger(string $typeName): bool
+    {
+        $parts = explode('\\', $typeName);
+        $shortName = mb_ltrim((string) end($parts), '\\');
+
+        return str_ends_with($shortName, 'AuditLogger')
+            && !in_array($shortName, self::EXCLUDED_LOGGER_SHORT_NAMES, true);
     }
 
     /**
