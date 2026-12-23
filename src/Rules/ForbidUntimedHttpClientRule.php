@@ -19,6 +19,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 
 use function in_array;
 use function mb_strtolower;
@@ -349,7 +350,7 @@ final class ForbidUntimedHttpClientRule implements Rule
 
     private function isHttpFacade(mixed $class): bool
     {
-        return $class instanceof Name && $class->toString() === self::HTTP_FACADE;
+        return $class instanceof Name && ClassName::is($class->toString(), self::HTTP_FACADE);
     }
 
     private function isSendVerb(mixed $name): bool

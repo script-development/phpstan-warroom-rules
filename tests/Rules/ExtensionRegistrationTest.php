@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use PhpParser\NodeVisitor;
 use PHPStan\Collectors\Collector;
 use PHPStan\DependencyInjection\NeonAdapter;
 use PHPStan\Rules\Rule;
@@ -13,8 +14,11 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
+use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ResourceDataBaseClass;
 use SplFileInfo;
 use Throwable;
 
@@ -46,13 +50,17 @@ final class ExtensionRegistrationTest extends TestCase
         Rule::class => 'phpstan.rules.rule',
         Collector::class => 'phpstan.collector',
         DynamicMethodReturnTypeExtension::class => 'phpstan.broker.dynamicMethodReturnTypeExtension',
+        NodeVisitor::class => 'phpstan.parser.richParserNodeVisitor',
     ];
 
     /** @var list<class-string> */
     private const array HELPERS = [
         AppendOnlyLogMessage::class,
+        AuditWriteMarker::class,
+        ClassName::class,
         FacadeServices::class,
         NamespacePrefix::class,
+        ResourceDataBaseClass::class,
     ];
 
     public function testEveryServiceClassIsRegisteredAndEveryRegistrationIsAServiceClass(): void

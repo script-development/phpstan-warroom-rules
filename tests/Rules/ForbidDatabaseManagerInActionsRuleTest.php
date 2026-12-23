@@ -56,6 +56,19 @@ final class ForbidDatabaseManagerInActionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/CaseFolding/Names/Actions.php'],
+            [
+                [
+                    'Actions must inject ConnectionInterface instead of DatabaseManager.',
+                    90,
+                ],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidDatabaseManagerInActionsRule;

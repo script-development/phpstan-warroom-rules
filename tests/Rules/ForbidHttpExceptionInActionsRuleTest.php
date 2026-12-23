@@ -46,6 +46,16 @@ final class ForbidHttpExceptionInActionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testFlagsAUnionWithAnHttpExceptionMemberOnly(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/HttpExceptionInAction/ThrowsHttpExceptionUnion.php'],
+            [
+                [self::MESSAGE, 15],
+            ],
+        );
+    }
+
     public function testIgnoresValidationException(): void
     {
         $this->analyse(

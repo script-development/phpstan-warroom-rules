@@ -4,9 +4,15 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Rules;
 
+use Illuminate\Foundation\Http\FormRequest;
+use InvalidArgumentException;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceFormRequestToDtoRule;
+
+use function sprintf;
 
 /**
  * @extends RuleTestCase<EnforceFormRequestToDtoRule>
@@ -17,6 +23,12 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
      * Override hook: when set, `getRule()` returns this instance instead of
      * the default. Lets a single test reconfigure the base FQCN parameter.
      */
+    private const string STUBS = __DIR__ . '/../Fixtures/FormRequestToDto/_stubs.php';
+
+    private const string FILTER_DTO_REQUEST = __DIR__ . '/../Fixtures/FormRequestToDto/FilterDtoRequest.php';
+
+    private const string MESSAGE = 'App\Http\Requests\%s extends FormRequest but does not define a toDto()/toDtos() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.';
+
     private ?Rule $ruleOverride = null;
 
     public function testViolatorWithoutToDtoIsFlagged(): void
@@ -279,28 +291,14 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
         );
     }
 
-    public function testBaseClassAbsentFromTreeIsNoOp(): void
+    public function testDefaultBaseClassAbsentFromTreeIsNoOp(): void
     {
-        // The unknown-base-class no-op (queue #112). The rule is configured with
-        // a base FQCN that is absent from every analysed tree. The violator
-        // fixture structurally extends the (stubbed) real FormRequest base, but
-        // because the CONFIGURED base `App\Absent\NonExistentFormRequestBase`
-        // does not exist, the migrated `isSubclassOfClass()` resolution path
-        // takes the `hasClass()`-false branch and silently no-ops — reproducing
-        // the deprecated `isSubclassOf(string)` false return exactly (its body:
-        // `if (!hasClass($fqcn)) return false;`). This is the load-bearing
-        // "consumers analysing non-Laravel trees are unaffected" guarantee: a
-        // tree lacking the configured base never fires the rule.
-        //
-        // A bogus-base FQCN is used rather than omitting the framework stub:
-        // RuleTestCase analyses share ONE PHP process, so a stub required by an
-        // earlier test leaks `Illuminate\Foundation\Http\FormRequest` into
-        // runtime reflection for every later test, making "omit the stub"
-        // order-dependent and unsound. An always-absent FQCN is deterministic.
-        $this->ruleOverride = new EnforceFormRequestToDtoRule(
-            $this->createReflectionProvider(),
-            'App\Absent\NonExistentFormRequestBase',
-        );
+        // A tree without the default base, such as a non-Laravel one, never
+        // fires the rule. The fixture stubs are classmapped, so the default can
+        // only be made absent through the reflection provider.
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($reflectionProvider);
 
         $this->analyse(
             [
@@ -309,6 +307,34 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
             ],
             [],
         );
+    }
+
+    public function testTheDefaultNamedExplicitlyOnATreeWithoutItStopsAnalysis(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestBaseClass 'Illuminate\\Foundation\\Http\\FormRequest' names no class.");
+
+        new EnforceFormRequestToDtoRule($reflectionProvider, FormRequest::class);
+    }
+
+    public function testTheShippedParameterLeavesATreeWithoutTheDefaultSilent(): void
+    {
+        $reflectionProvider = $this->createStub(ReflectionProvider::class);
+        $reflectionProvider->method('hasClass')->willReturn(false);
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($reflectionProvider, self::getContainer()->getParameter('formRequestBaseClass'));
+
+        $this->analyse([self::STUBS, __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php'], []);
+    }
+
+    public function testAConfiguredBaseClassThatDoesNotExistStopsAnalysis(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestBaseClass 'App\\Absent\\NonExistentFormRequestBase' names no class.");
+
+        new EnforceFormRequestToDtoRule($this->createReflectionProvider(), 'App\Absent\NonExistentFormRequestBase');
     }
 
     /**
@@ -323,6 +349,78 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
         return [
             __DIR__ . '/../../extension.neon',
         ];
+    }
+
+    public function testACustomDtoMethodIsReportedUnlessConfigured(): void
+    {
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], [
+            [sprintf(self::MESSAGE, 'FilterDtoRequest'), 10],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function configuredFilterDtoSpellings(): iterable
+    {
+        yield 'as declared' => ['toFilterDto'];
+        yield 'in another case' => ['TOFILTERDTO'];
+    }
+
+    #[DataProvider('configuredFilterDtoSpellings')]
+    public function testAConfiguredDtoMethodSatisfiesTheContract(string $name): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: [$name]);
+
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], []);
+    }
+
+    public function testAnotherConfiguredNameLeavesACustomDtoMethodReported(): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toSearchDto']);
+
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], [
+            ['App\Http\Requests\FilterDtoRequest extends FormRequest but does not define a toDto()/toDtos()/toSearchDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 10],
+        ]);
+    }
+
+    public function testConfiguredNamesAddToTheDefaultOnes(): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toFilterDto']);
+
+        $this->analyse(
+            [
+                self::STUBS,
+                __DIR__ . '/../Fixtures/FormRequestToDto/CompliantToDtoRequest.php',
+                __DIR__ . '/../Fixtures/FormRequestToDto/CompliantToDtosRequest.php',
+                __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php',
+            ],
+            [
+                ['App\Http\Requests\ViolatorRequest extends FormRequest but does not define a toDto()/toDtos()/toFilterDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 9],
+            ],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedDtoMethodNames(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'leading space' => [' toFilterDto'];
+        yield 'trailing newline' => ["toFilterDto\n"];
+        yield 'with parentheses' => ['toFilterDto()'];
+        yield 'starts with a digit' => ['1toDto'];
+        yield 'a class-qualified method' => ['App\Http\Requests\FilterDtoRequest::toFilterDto'];
+    }
+
+    #[DataProvider('malformedDtoMethodNames')]
+    public function testAMalformedDtoMethodNameStopsAnalysis(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestToDtoMethodNames entry '" . $name . "' is not a method name");
+
+        new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toFilterDto', $name]);
     }
 
     protected function getRule(): Rule
