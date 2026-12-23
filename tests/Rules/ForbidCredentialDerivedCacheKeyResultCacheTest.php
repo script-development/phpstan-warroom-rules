@@ -80,8 +80,9 @@ final class ForbidCredentialDerivedCacheKeyResultCacheTest extends TestCase
     public static function castDeclarations(): array
     {
         return [
-            'casts() on the model' => ['ResultCacheVault.php', 19],
-            'casts() on the parent' => ['ResultCacheVaultBase.php', 20],
+            'casts() on the model' => ['ResultCacheVault.php', 20],
+            'casts() on the parent' => ['ResultCacheVaultBase.php', 21],
+            'casts() in a trait' => ['ResultCacheVaultCasts.php', 22],
         ];
     }
 
