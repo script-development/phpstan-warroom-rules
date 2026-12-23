@@ -105,10 +105,10 @@ use function str_starts_with;
  *     everything its receiver and arguments are computed from.
  *   - `n` — the value of a `new`, with the call it makes: its arguments.
  *   - `g` — the receiver of a declared property's read, with the read's heap
- *     slots: where no analysed code writes any of them, the rule reads the
- *     whole receiver; where one is written, only what the receiver holds from
- *     an object an unanalysed call or constructor built, so a clean field of an
- *     object analysed code built from the credential stays clean.
+ *     slots: where analysed code leaves any of them unwritten, the rule reads
+ *     the whole receiver; where all are written, only what the receiver holds
+ *     from an object an unanalysed call or constructor built, so a clean field
+ *     of an object analysed code built from the credential stays clean.
  *   - `q`, `f` — `c` and `g` for a value whose type can hold no object, read
  *     without what an unanalysed call's object carries on.
  *
@@ -1053,9 +1053,6 @@ final class CacheKeyTaintCollector implements Collector
     }
 
     /**
-     * Every property slot of the receiver's classes: where a write names its
-     * property dynamically.
-     *
      * @return list<string>
      */
     private function everyPropertyKey(Expr $receiver, Scope $scope): array
