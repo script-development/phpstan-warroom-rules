@@ -24,7 +24,7 @@ final class EnforceFormRequestToDtoRuleConfiguredTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Requests\ViolatorRequest extends FormRequest but does not define a toDto()/toDtos() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.',
+                    'App\Http\Requests\ViolatorRequest extends FormRequest but does not define a toDto()/toDtos()/toFilterDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.',
                     9,
                 ],
             ],

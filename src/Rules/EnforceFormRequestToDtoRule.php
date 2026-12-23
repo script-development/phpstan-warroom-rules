@@ -15,6 +15,8 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
+use function array_map;
+use function implode;
 use function in_array;
 use function preg_match;
 use function sprintf;
@@ -168,9 +170,10 @@ final class EnforceFormRequestToDtoRule implements Rule
 
         return [
             RuleErrorBuilder::message(sprintf(
-                '%s extends FormRequest but does not define a toDto()/toDtos() method, so its validated data can only reach an Action as a raw array (ADR-0012). '
+                '%s extends FormRequest but does not define a %s method, so its validated data can only reach an Action as a raw array (ADR-0012). '
                 . 'Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.',
                 $classReflection->getName(),
+                implode('/', array_map(static fn(string $name): string => $name . '()', $this->dtoMethodNames)),
             ))
                 ->identifier('enforceFormRequestToDto.missingToDtoMethod')
                 ->line($classNode->getStartLine())

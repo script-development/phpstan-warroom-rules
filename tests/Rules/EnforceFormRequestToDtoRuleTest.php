@@ -364,7 +364,7 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
         $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toSearchDto']);
 
         $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], [
-            [sprintf(self::MESSAGE, 'FilterDtoRequest'), 10],
+            ['App\Http\Requests\FilterDtoRequest extends FormRequest but does not define a toDto()/toDtos()/toSearchDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 10],
         ]);
     }
 
@@ -380,7 +380,7 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
                 __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php',
             ],
             [
-                [sprintf(self::MESSAGE, 'ViolatorRequest'), 9],
+                ['App\Http\Requests\ViolatorRequest extends FormRequest but does not define a toDto()/toDtos()/toFilterDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 9],
             ],
         );
     }
