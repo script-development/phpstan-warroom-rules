@@ -8,7 +8,10 @@ use InvalidArgumentException;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceFormRequestToDtoRule;
+
+use function sprintf;
 
 /**
  * @extends RuleTestCase<EnforceFormRequestToDtoRule>
@@ -19,6 +22,12 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
      * Override hook: when set, `getRule()` returns this instance instead of
      * the default. Lets a single test reconfigure the base FQCN parameter.
      */
+    private const string STUBS = __DIR__ . '/../Fixtures/FormRequestToDto/_stubs.php';
+
+    private const string FILTER_DTO_REQUEST = __DIR__ . '/../Fixtures/FormRequestToDto/FilterDtoRequest.php';
+
+    private const string MESSAGE = 'App\Http\Requests\%s extends FormRequest but does not define a toDto()/toDtos() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.';
+
     private ?Rule $ruleOverride = null;
 
     public function testViolatorWithoutToDtoIsFlagged(): void
@@ -319,6 +328,78 @@ final class EnforceFormRequestToDtoRuleTest extends RuleTestCase
         return [
             __DIR__ . '/../../extension.neon',
         ];
+    }
+
+    public function testACustomDtoMethodIsReportedUnlessConfigured(): void
+    {
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], [
+            [sprintf(self::MESSAGE, 'FilterDtoRequest'), 10],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function configuredFilterDtoSpellings(): iterable
+    {
+        yield 'as declared' => ['toFilterDto'];
+        yield 'in another case' => ['TOFILTERDTO'];
+    }
+
+    #[DataProvider('configuredFilterDtoSpellings')]
+    public function testAConfiguredDtoMethodSatisfiesTheContract(string $name): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: [$name]);
+
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], []);
+    }
+
+    public function testAnotherConfiguredNameLeavesACustomDtoMethodReported(): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toSearchDto']);
+
+        $this->analyse([self::STUBS, self::FILTER_DTO_REQUEST], [
+            ['App\Http\Requests\FilterDtoRequest extends FormRequest but does not define a toDto()/toDtos()/toSearchDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 10],
+        ]);
+    }
+
+    public function testConfiguredNamesAddToTheDefaultOnes(): void
+    {
+        $this->ruleOverride = new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toFilterDto']);
+
+        $this->analyse(
+            [
+                self::STUBS,
+                __DIR__ . '/../Fixtures/FormRequestToDto/CompliantToDtoRequest.php',
+                __DIR__ . '/../Fixtures/FormRequestToDto/CompliantToDtosRequest.php',
+                __DIR__ . '/../Fixtures/FormRequestToDto/ViolatorRequest.php',
+            ],
+            [
+                ['App\Http\Requests\ViolatorRequest extends FormRequest but does not define a toDto()/toDtos()/toFilterDto() method, so its validated data can only reach an Action as a raw array (ADR-0012). Define toDto() returning the DTO the Action takes (toDtos() for a list), or list the class in the formRequestToDtoExemptClasses parameter.', 9],
+            ],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedDtoMethodNames(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'leading space' => [' toFilterDto'];
+        yield 'trailing newline' => ["toFilterDto\n"];
+        yield 'with parentheses' => ['toFilterDto()'];
+        yield 'starts with a digit' => ['1toDto'];
+        yield 'a class-qualified method' => ['App\Http\Requests\FilterDtoRequest::toFilterDto'];
+    }
+
+    #[DataProvider('malformedDtoMethodNames')]
+    public function testAMalformedDtoMethodNameStopsAnalysis(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("formRequestToDtoMethodNames entry '" . $name . "' is not a method name");
+
+        new EnforceFormRequestToDtoRule($this->createReflectionProvider(), dtoMethodNames: ['toFilterDto', $name]);
     }
 
     protected function getRule(): Rule
