@@ -374,6 +374,14 @@ territories, one of them under a full project run with a warm result cache, sinc
 a warm cache narrows the analysed set to the changed files. If you override this
 rule's registration in your own `phpstan.neon`, keep a non-cleaning parser.
 
+**A cast edit re-analyses the writes to that model.** PHPStan's result cache
+re-analyses a file when a signature or PHPDoc it depends on changes, and a cast
+lives in a `casts()` body or a `$casts` default, so the rule declares every file
+it reads a cast map from (the model, its ancestors and their traits) to the
+result cache itself. A warm run then reports a cast added to any of them at every
+unchanged write to the model, as a cold run does. This needs PHPStan 2.3 or
+later.
+
 **Composed and pass-through cast maps are read, not reported.**
 `return array_merge(parent::casts(), ['password' => 'hashed']);`,
 `return [...parent::casts(), 'password' => 'hashed'];` and a bare
