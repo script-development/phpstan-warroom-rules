@@ -21,6 +21,11 @@ class Route
     {
         return $this;
     }
+
+    public function defaults(string $key, mixed $value): static
+    {
+        return $this;
+    }
 }
 
 class RouteRegistrar
