@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), and the `illuminate` and `phpunit` groups take majors only, so a week's updates arrive as one pull request per ecosystem. Both ecosystems stay weekly. **Versioning:** none.
+- `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.
 - `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.
 - Package lock: `league/commonmark` 2.10.13 → 2.11.1, for GHSA-3jp3-hwvj-8g9p; `illuminate/*` 13.48.0, `nesbot/carbon` 3.16.0, `symfony/mailer` and `symfony/translation` 8.2.2, `laravel/pint` 1.33.0 and `phpunit/phpunit` 13.5.4. `composer.json` is unchanged, so consumers resolve as before. **Versioning:** none.
 
