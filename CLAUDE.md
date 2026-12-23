@@ -30,7 +30,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidSentinelFallbackOnNarrowingHelperRule` | War-room §Explicit over implicit + fail-closed data integrity | `forbidSentinelFallbackOnNarrowingHelper.sentinelFallback` | v0.11.0 |
 | `LogRule` | ADR-0001 §Append-only | `logRule.logModification` | v0.1.0; static `destroy()` / `forceDestroy()` v0.3.0 |
 | `LogBuilderTruncateRule` | ADR-0001 §Append-only | `logRule.logModification` (shared with `LogRule`) | v0.3.0 |
-| `EnforceAuditSnapshotOnRetryRule` | ADR-0001 §Snapshot-on-Retry Safety | `enforceAuditSnapshotOnRetry.firstStatementMustResetState` | v0.2.0 |
+| `EnforceAuditSnapshotOnRetryRule` | ADR-0001 §Snapshot-on-Retry Safety | `enforceAuditSnapshotOnRetry.firstStatementMustResetState` | v0.2.0; `App\Audit` and the one-hop logger seam Unreleased |
 | `EnforceAuditTransactionScopeRule` | ADR-0029 | `enforceAuditTransactionScope.nonTransactionalMutationInClosure` | v0.4.0 |
 | `ForbidEloquentMutationInControllersRule` | ADR-0011 + ADR-0019 | `forbidEloquentMutationInControllers.eloquentMutationInController` | v0.4.0 |
 | `EnforceResourceDataValidatorOptInRule` | ADR-0009 §EAGER_LOAD validator opt-in | `enforceResourceDataValidatorOptIn.missingValidatorCall` | v0.3.0 |
@@ -125,6 +125,7 @@ SemVer per ADR-0021:
 - `main` is always release-ready.
 - Pull requests must update `CHANGELOG.md` under an `[Unreleased]` section.
 - A release PR moves `[Unreleased]` to a versioned heading and tags the merge commit (`v1.x.y`).
+- Tag with `git tag -a`, so the tag records who made it and when.
 - Packagist's webhook picks up the tag push and publishes the version. That happens whatever `release.yml` does: the workflow runs on the same push and creates the GitHub release from the matching CHANGELOG entry, after its `verify` job passes.
 - `verify` is a subset of the PR gate, not a re-run of it — format check, phpstan and the unit suite on PHP `8.4` and `8.5`, installed from `composer.lock`. It omits `composer audit`, the coverage threshold, mutation testing, `check-lowest-laravel` and `check-production-tree`. A red `verify` withholds the GitHub release only; it cannot withdraw or prevent the Packagist version.
 - The gate on what consumers install is therefore `ci-passed` on the tagged commit **before** the tag is pushed. Tag the merge commit of a release PR on `main`, which `ci-passed` gated at merge. No workflow can stop a `v*` tag pushed from any other commit; only a repository tag rule restricting who may create `v*` tags can.
