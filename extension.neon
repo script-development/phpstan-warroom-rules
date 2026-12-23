@@ -8,8 +8,9 @@ parameters:
     # `false`; its parameters are merged after this file's.
     reportIgnoresWithoutComments: true
 
-    # `EnforceResourceDataValidatorOptInRule`: FQCN of the abstract resource
-    # base class. Default matches the kendo / emmie / ublgenie / entreezuil
+    # `EnforceResourceDataValidatorOptInRule` + `ForbidRelationLoadInResourceDataRule`:
+    # FQCN of the abstract resource base class. Default matches the kendo /
+    # emmie / ublgenie / entreezuil
     # convention `App\Http\Resources\ResourceData`. Override per consumer
     # `phpstan.neon` if a territory ships the base under a different FQCN.
     # NOTE: single backslashes — NEON only unescapes `\\` inside DOUBLE quotes;
@@ -175,6 +176,11 @@ services:
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\EnforceResourceDataValidatorOptInRule
+        arguments:
+            resourceDataBaseClass: %resourceDataBaseClass%
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidRelationLoadInResourceDataRule
         arguments:
             resourceDataBaseClass: %resourceDataBaseClass%
         tags: [phpstan.rules.rule]

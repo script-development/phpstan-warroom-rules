@@ -27,11 +27,12 @@ use function sprintf;
 
 /**
  * Enforces ADR-0009 §EAGER_LOAD validator opt-in: a `ResourceData` subclass
- * declaring a non-empty `EAGER_LOAD_COUNT` or `EAGER_LOAD_SUM` constant must
- * call `validateRelationsLoaded()` somewhere in its method bodies. Without
- * the call, missing eager-load aggregates fail open as `0` / `null` rather
- * than throwing — silently re-introducing the silent-zero bug closed by
- * kendo PR #1079 (KD-0494).
+ * declaring a non-empty `EAGER_LOAD`, `EAGER_LOAD_COUNT` or `EAGER_LOAD_SUM`
+ * constant must call `validateRelationsLoaded()` somewhere in its method
+ * bodies. Without the call, a relation the caller did not eager-load is
+ * lazy-loaded once per row, and a missing aggregate fails open as `0` /
+ * `null` rather than throwing — silently re-introducing the silent-zero bug
+ * closed by kendo PR #1079 (KD-0494).
  *
  * Doctrine source: ADR-0009 §EAGER_LOAD validator opt-in. Codified after
  * kendo PR #1084 (Armorer, merged 2026-05-07 at db20ea9cf) added a Pest
@@ -46,8 +47,8 @@ use function sprintf;
  *
  * Detection (all three must hold):
  *   1. Class transitively extends the configured base class.
- *   2. Class declares at least one of `EAGER_LOAD_COUNT` / `EAGER_LOAD_SUM`
- *      as an own constant with a non-empty array value (empty array `[]`
+ *   2. Class declares at least one of `EAGER_LOAD` / `EAGER_LOAD_COUNT` /
+ *      `EAGER_LOAD_SUM` as an own constant with a non-empty array value (empty array `[]`
  *      is a no-op and does not fire).
  *   3. Class body does NOT contain a method-call or static-call with name
  *      `validateRelationsLoaded` anywhere in any method (recursive walk).
@@ -70,6 +71,7 @@ use function sprintf;
 final class EnforceResourceDataValidatorOptInRule implements Rule
 {
     private const array TARGET_CONSTANTS = [
+        'EAGER_LOAD',
         'EAGER_LOAD_COUNT',
         'EAGER_LOAD_SUM',
     ];
@@ -117,8 +119,8 @@ final class EnforceResourceDataValidatorOptInRule implements Rule
 
         return [
             RuleErrorBuilder::message(sprintf(
-                '%s declares %s but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). '
-                . 'Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                '%s declares %s but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). '
+                . 'Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                 $classReflection->getName(),
                 implode(', ', $declaredConstants),
             ))

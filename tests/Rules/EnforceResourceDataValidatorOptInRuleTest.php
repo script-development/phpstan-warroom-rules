@@ -28,7 +28,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
@@ -44,7 +44,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorBothConstantsResource declares EAGER_LOAD_COUNT, EAGER_LOAD_SUM but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorBothConstantsResource declares EAGER_LOAD_COUNT, EAGER_LOAD_SUM but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
@@ -132,7 +132,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             [__DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/UnrelatedShortNameCollision.php'],
             [
                 [
-                    'App\Unrelated\UnrelatedShortNameCollision declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Unrelated\UnrelatedShortNameCollision declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     12,
                 ],
             ],
@@ -157,7 +157,7 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             ],
             [
                 [
-                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so an aggregate whose relation was not eager-loaded reads as 0 or null instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any aggregate is read.',
+                    'App\Http\Resources\ViolatorResource declares EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
                     9,
                 ],
             ],
@@ -220,6 +220,33 @@ final class EnforceResourceDataValidatorOptInRuleTest extends RuleTestCase
             [
                 __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
                 __DIR__ . '/../Fixtures/CaseFolding/Controllers.php',
+            ],
+            [],
+        );
+    }
+
+    public function testEagerLoadWithoutValidatorIsFlagged(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataLoadsRelations/EagerLoadWithoutValidator.php',
+            ],
+            [
+                [
+                    'App\Http\Resources\EagerLoadWithoutValidator declares EAGER_LOAD, EAGER_LOAD_COUNT but does not call validateRelationsLoaded(), so a relation the caller did not eager-load is lazy-loaded once per row, and a missing aggregate reads as 0 or null, instead of failing (ADR-0009). Call self::validateRelationsLoaded($model) in the method that builds the resource from the model, before any relation or aggregate is read.',
+                    9,
+                ],
+            ],
+        );
+    }
+
+    public function testEagerLoadWithValidatorOrEmptyIsNotFlagged(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/ResourceDataValidatorOptIn/_stubs.php',
+                __DIR__ . '/../Fixtures/ResourceDataLoadsRelations/EagerLoadWithValidator.php',
             ],
             [],
         );
