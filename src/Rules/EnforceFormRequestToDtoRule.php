@@ -22,9 +22,10 @@ use function sprintf;
 /**
  * Enforces ADR-0012 §FormRequest → DTO Flow: every concrete `FormRequest`
  * subclass must define (or inherit) a `toDto()` method — or its ADR-0020
- * bulk-list sibling `toDtos()` (one request → `list<…Data>`) — so validated
+ * bulk-list sibling `toDtos()` (one request → `list<…Data>`), or a name the
+ * consumer adds to these two in `formRequestToDtoMethodNames` — so validated
  * input crosses the HTTP boundary as a typed DTO, never as a raw validated
- * array. Without either method, controllers hand `$request->validated()`
+ * array. Without one, controllers hand `$request->validated()`
  * arrays to Actions — untyped, key-renameable, and invisible to static
  * analysis.
  *
@@ -46,11 +47,11 @@ use function sprintf;
  * Detection (all three must hold):
  *   1. Class transitively extends the configured base class.
  *   2. Class is concrete (abstract intermediates are exempt).
- *   3. Class neither declares nor inherits a `toDto()` OR `toDtos()`
- *      method — own declarations, parent-class declarations, and
- *      trait-provided methods of EITHER name all satisfy the contract
- *      (mirroring the source-of-truth Pest test's `method_exists()` matcher,
- *      which already accepts both). `toDtos()` is the ADR-0020 bulk-list
+ *   3. Class neither declares nor inherits a method the contract above
+ *      accepts — own declarations, parent-class declarations, and
+ *      trait-provided methods all satisfy it (mirroring the source-of-truth
+ *      Pest test's `method_exists()` matcher, which accepts `toDto()` and
+ *      `toDtos()`). `toDtos()` is the ADR-0020 bulk-list
  *      convention (bulk-reorder requests convert to `list<…Data>`); the
  *      singular check alone false-positived on every such request.
  *
