@@ -33,16 +33,20 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             self::FIXTURES . 'ArticlePolicy.php',
             self::FIXTURES . 'ArticleController.php',
             self::FIXTURES . 'FeatureArticleController.php',
+            self::FIXTURES . 'CommentPolicies.php',
+            self::FIXTURES . 'Tag.php',
+            self::FIXTURES . 'NotARoute.php',
             self::FIXTURES . 'Events.php',
             self::FIXTURES . 'Article.php',
             self::FIXTURES . 'ScopeOutsideModel.php',
         ], [
             ['Unused App\Support\DeadCode\ScopeOutsideModel::published', 12],
             ['Property App\Events\DeadCode\ArticlePublished::$secret is never read', 13],
+            ['Unused App\Policies\DeadCode\CommentPolicy::hide', 18],
             ['Unused App\Models\DeadCode\Article::unattributed', 22],
             ['Property App\Events\DeadCode\ArticleArchived::$title is never read', 29],
             ['Unused App\Policies\DeadCode\ArticlePolicy::share', 34],
-            ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 39],
+            ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 44],
             ['Property App\Events\DeadCode\ArticleViewed::$articleId is never read', 52],
         ]);
     }

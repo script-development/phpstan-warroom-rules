@@ -2,12 +2,16 @@
 
 declare(strict_types = 1);
 
+use App\DeadCode\Tag;
 use App\Events\DeadCode\ArticleArchived;
 use App\Events\DeadCode\ArticlePublished;
 use App\Events\DeadCode\ArticleViewed;
 use App\Http\Controllers\DeadCode\ArticleController;
 use App\Http\Controllers\DeadCode\FeatureArticleController;
 use App\Models\DeadCode\Article;
+use App\Models\DeadCode\Comment;
+use App\Support\DeadCode\Gatekeeper;
+use App\Support\DeadCode\RouteFactory;
 use Illuminate\Support\Facades\Route;
 
 Route::post('articles', [ArticleController::class, 'archive'])->can('publish', Article::class);
@@ -16,6 +20,20 @@ Route::match(['post', 'put'], 'articles/{article}/draft', [ArticleController::cl
 Route::post('articles/{article}/feature', FeatureArticleController::class)->can('feature', 'article');
 Route::post('articles/{article}/pin', 'App\Http\Controllers\DeadCode\ArticleController@pin')->can('pin', 'article');
 Route::post('articles/{article}/share', [ArticleController::class, 'share'])->can('share', 'article');
+Route::middleware('auth')->post('articles/{article}/lock', [ArticleController::class, 'pin'])->can('lock', 'article');
+Route::post('comments/{comment}/hide', [ArticleController::class, 'archive'])->can('hide', Comment::class);
+Route::post('tags/{tag}/merge', [ArticleController::class, 'archive'])->can('merge', Tag::class);
+
+Route::post('articles/{article}/a')->can('unreached', 'article');
+Route::post('articles/{article}/b', [ArticleController::class, 'missing'])->can('unreached', 'article');
+Route::post('articles/{article}/c', 'App\Http\Controllers\DeadCode\Missing@pin')->can('unreached', 'article');
+Route::post('articles/{article}/d', [ArticleController::class, 'archive'])->can('unreached');
+RouteFactory::make()->can('unreached', 'article');
+(new Gatekeeper)->can('unreached', Article::class);
+$can = 'can';
+Route::post('articles/{article}/e', [ArticleController::class, 'archive'])->{$can}('unreached', 'article');
+$name = 'name';
+Route::post('articles/{article}/f', [ArticleController::class, 'missing'])->{$name}('f')->can('unreached', 'article');
 
 new ArticlePublished(1, 'secret');
 new ArticleArchived(1, 'title');

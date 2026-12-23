@@ -3,7 +3,7 @@
 declare(strict_types = 1);
 
 // The route surface the route-ability fixtures call. composer.json does not
-// require illuminate/routing, so `Route` is stubbed here with its real FQCN.
+// require illuminate/routing, so its classes are stubbed here with their real FQCNs.
 
 namespace Illuminate\Routing;
 
@@ -20,5 +20,13 @@ class Route
     public function name(string $name): static
     {
         return $this;
+    }
+}
+
+class RouteRegistrar
+{
+    public function post(string $uri, array|string|null $action = null): Route
+    {
+        return new Route;
     }
 }

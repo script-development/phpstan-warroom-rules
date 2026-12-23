@@ -36,6 +36,11 @@ final class ArticlePolicy
         return true;
     }
 
+    public function lock(): bool
+    {
+        return true;
+    }
+
     public function unreached(): bool
     {
         return true;

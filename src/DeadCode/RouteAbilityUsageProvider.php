@@ -20,15 +20,12 @@ use ShipMonk\PHPStan\DeadCode\Graph\ClassMethodUsage;
 use ShipMonk\PHPStan\DeadCode\Graph\UsageOrigin;
 use ShipMonk\PHPStan\DeadCode\Provider\MemberUsageProvider;
 
+use function array_pop;
 use function array_slice;
-use function array_unique;
-use function array_values;
 use function count;
 use function explode;
 use function implode;
 use function lcfirst;
-use function mb_strrpos;
-use function mb_substr;
 use function str_contains;
 use function str_replace;
 use function ucwords;
@@ -106,7 +103,7 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
             }
         }
 
-        return array_values(array_unique($policies));
+        return $policies;
     }
 
     /**
@@ -169,14 +166,8 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
         $methods = [];
 
         foreach ($action->getConstantArrays() as $pair) {
-            $values = $pair->getValueTypes();
-
-            if (count($values) !== 2) {
-                continue;
-            }
-
-            foreach ($values[0]->getConstantStrings() as $controller) {
-                foreach ($values[1]->getConstantStrings() as $method) {
+            foreach ($pair->getOffsetValueType(new ConstantIntegerType(0))->getConstantStrings() as $controller) {
+                foreach ($pair->getOffsetValueType(new ConstantIntegerType(1))->getConstantStrings() as $method) {
                     $methods[] = [$controller->getValue(), $method->getValue()];
                 }
             }
@@ -195,15 +186,9 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
      */
     private function guessPolicy(string $model): ?string
     {
-        $separator = mb_strrpos($model, '\\');
-
-        if ($separator === false) {
-            return null;
-        }
-
-        $directory = mb_substr($model, 0, $separator);
-        $policy = mb_substr($model, $separator + 1) . 'Policy';
-        $segments = explode('\\', $directory);
+        $segments = explode('\\', $model);
+        $policy = array_pop($segments) . 'Policy';
+        $directory = implode('\\', $segments);
         $candidates = [];
 
         if (str_contains($directory, '\Models\\')) {
