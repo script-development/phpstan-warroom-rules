@@ -40,10 +40,8 @@ expand() {
     printf '%s' "$text"
 }
 
-# run_step <step name> <tag> <directory>: runs the step as the runner would,
-# with the tag in GITHUB_REF and the step's own env; leaves its exit code in
-# $status, its outputs in <directory>/.output and gh's arguments in
-# <directory>/.gh-args.
+# Runs a step in <directory> as the runner would, the tag in GITHUB_REF and the
+# step's own env, and leaves its exit code in $status.
 run_step() {
     local name=$1 tag=$2 dir=$3 raw script line
     local -a env_vars=()
@@ -68,7 +66,6 @@ chmod +x "$WORK/stub/gh"
 
 INJECTIONS=('v1.0.0`touch pwned`' 'v1.0.0$(touch pwned)')
 
-# Extract changelog for tag
 notes_dir() {
     local dir
     dir=$(mktemp -d -p "$WORK")
@@ -92,7 +89,6 @@ for case in "v0.15.0|$CHANGELOG" "v0.12.0|"$'## [Unreleased]\n\n## [0.12.0]\n  \
     fi
 done
 
-# Create GitHub release
 for tag in v0.14.0 "${INJECTIONS[@]}"; do
     dir=$(mktemp -d -p "$WORK")
     run_step "Create GitHub release" "$tag" "$dir"
@@ -101,7 +97,6 @@ for tag in v0.14.0 "${INJECTIONS[@]}"; do
     fi
 done
 
-# Check the tag is the release commit
 repo() {
     local dir
     dir=$(mktemp -d -p "$WORK")
@@ -161,7 +156,6 @@ release_repo "$dir" "$RELEASED"
 check_tag "$dir" v0.14.0 release
 [ "$status" != 0 ] || fail "Check the tag is the release commit passed a tag off main's first-parent line."
 
-# A tag that is shell code runs nothing in any step.
 for tag in "${INJECTIONS[@]}"; do
     dir=$(notes_dir "$CHANGELOG")
     run_step "Extract changelog for tag" "$tag" "$dir"
