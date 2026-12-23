@@ -35,6 +35,7 @@ use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\UnionType;
 
 use function array_key_exists;
 use function array_keys;
@@ -132,9 +133,9 @@ use function strcasecmp;
  *      argument" reading is correct for both. A bare
  *      `Illuminate\Database\Query\Builder` (what `DB::table('x')` yields)
  *      carries NO model in its type, so it is resolved by walking the fluent
- *      chain back to the `table('…')` call with a string-literal argument and
- *      looking that table name up in the configured
- *      `credentialCastTableModels` map. That map is EMPTY by default, so
+ *      chain back to the nearest `table('…')` or `from('…')` call with a
+ *      string-literal argument and looking that table name up in the
+ *      configured `credentialCastTableModels` map. That map is EMPTY by default, so
  *      `DB::table()` writes are silent until a consumer opts in — guessing a
  *      model from a table name by inflection would be exactly the
  *      false-positive source this rule cannot afford.
@@ -422,8 +423,10 @@ final class ForbidCredentialCastBypassRule implements Rule
         'decrementeachquietly',
     ];
 
-    /** The fluent-chain method whose string argument names the table. */
-    private const string TABLE_SETTING_METHOD = 'table';
+    /** Fluent-chain calls that set the write's table; `from()` replaces the one `table()` set. */
+    private const array TABLE_SETTING_METHODS = ['table', 'from'];
+
+    private const array UNNAMED_TABLE_SETTING_METHODS = ['fromsub', 'fromraw'];
 
     /**
      * The member name Eloquent reads casts from — the same string names the
@@ -593,8 +596,8 @@ final class ForbidCredentialCastBypassRule implements Rule
 
     /**
      * Every model whose table this write could target — normally one, more when
-     * the receiver's type is a UNION of builders. Empty when no model can be
-     * established statically.
+     * the receiver's type is a UNION. Empty when no model can be established
+     * statically.
      *
      * A `Model` receiver returns nothing on purpose: the model path fires casts
      * and is the remediation, not the violation.
@@ -606,13 +609,31 @@ final class ForbidCredentialCastBypassRule implements Rule
      * does not. Two errors on one line for a genuinely ambiguous receiver is the
      * honest answer: each branch is a real write.
      *
+     * The union is split before any receiver type is asked about it: no single
+     * type holds `Builder<User>|HasMany<User, …>` or `User|Builder<User>`.
+     *
      * @return list<string>
      */
     private function resolveModels(MethodCall $node, Scope $scope, string $method): array
     {
         $receiverType = TypeCombinator::removeNull($scope->getType($node->var));
+        $models = [];
 
-        if ((new ObjectType(Model::class))->isSuperTypeOf($receiverType)->yes()) {
+        foreach ($receiverType instanceof UnionType ? $receiverType->getTypes() : [$receiverType] as $branch) {
+            foreach ($this->modelsOfBranch($branch, $node, $method) as $model) {
+                $models[$model] = true;
+            }
+        }
+
+        return array_keys($models);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function modelsOfBranch(Type $branch, MethodCall $node, string $method): array
+    {
+        if ((new ObjectType(Model::class))->isSuperTypeOf($branch)->yes()) {
             // The model path fires casts for every verb EXCEPT these — see
             // MODEL_BYPASSING_METHODS. This is the one place the receiver type
             // gate is not sufficient on its own.
@@ -620,27 +641,20 @@ final class ForbidCredentialCastBypassRule implements Rule
                 return [];
             }
 
-            $models = [];
-
-            foreach ($receiverType->getObjectClassReflections() as $classReflection) {
-                $models[$classReflection->getName()] = true;
-            }
-
-            return array_keys($models);
+            return array_map(
+                static fn(ClassReflection $classReflection): string => $classReflection->getName(),
+                $branch->getObjectClassReflections(),
+            );
         }
 
-        $isEloquentBuilder = (new ObjectType(EloquentBuilder::class))->isSuperTypeOf($receiverType)->yes();
-        $isRelation = (new ObjectType(Relation::class))->isSuperTypeOf($receiverType)->yes();
-
-        if ($isEloquentBuilder || $isRelation) {
-            $fromGenerics = $this->modelsFromGenerics($receiverType);
-
-            if ($fromGenerics !== []) {
-                return $fromGenerics;
-            }
+        if (
+            (new ObjectType(EloquentBuilder::class))->isSuperTypeOf($branch)->yes()
+            || (new ObjectType(Relation::class))->isSuperTypeOf($branch)->yes()
+        ) {
+            return $this->modelsFromGenerics($branch);
         }
 
-        if (!(new ObjectType(QueryBuilder::class))->isSuperTypeOf($receiverType)->yes()) {
+        if (!(new ObjectType(QueryBuilder::class))->isSuperTypeOf($branch)->yes()) {
             return [];
         }
 
@@ -689,22 +703,26 @@ final class ForbidCredentialCastBypassRule implements Rule
     }
 
     /**
-     * Walk the fluent chain back to the nearest `table('…')` call with a
-     * string-literal argument and look the table name up in the configured
-     * map. An unmapped table, a non-literal argument, or no `table()` call at
-     * all all yield null — the rule declines rather than guessing a model from
-     * a table name.
+     * Walk the fluent chain back to the nearest call that sets the table —
+     * `table('…')` or `from('…')` with a string-literal argument — and look the
+     * table name up in the configured map. An unmapped table, a non-literal
+     * argument, a `fromSub()` or `fromRaw()` nearer than either, or no such call
+     * at all yield null — the rule declines rather than guessing a model from a
+     * table name.
      */
     private function modelFromChainTable(Expr $receiver): ?string
     {
         $current = $receiver;
 
         while ($current instanceof MethodCall || $current instanceof StaticCall) {
-            if (
-                $current->name instanceof Identifier
-                && $current->name->toLowerString() === self::TABLE_SETTING_METHOD
-            ) {
+            $name = $current->name instanceof Identifier ? $current->name->toLowerString() : null;
+
+            if (in_array($name, self::TABLE_SETTING_METHODS, true)) {
                 return $this->mappedModelForTableArg($current);
+            }
+
+            if (in_array($name, self::UNNAMED_TABLE_SETTING_METHODS, true)) {
+                return null;
             }
 
             if ($current instanceof MethodCall) {
