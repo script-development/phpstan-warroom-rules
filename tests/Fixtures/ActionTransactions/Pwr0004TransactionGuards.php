@@ -91,6 +91,23 @@ final readonly class Pwr0004GuardThatReturns
     }
 }
 
+final readonly class Pwr0004GuardThatOnlyLogs
+{
+    public function __construct(
+        private ConnectionInterface $connection,
+    ) {}
+
+    public function execute(object $a, object $b): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            error_log('Runs outside a transaction.');
+        }
+
+        $a->save();
+        $b->save();
+    }
+}
+
 final readonly class Pwr0004GuardThatThrowsBeforeItsLastStatement
 {
     public function __construct(
