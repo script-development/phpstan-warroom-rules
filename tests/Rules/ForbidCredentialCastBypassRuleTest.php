@@ -339,6 +339,16 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testAUnionOfABuilderAndARelationIsCheckedBranchByBranch(): void
+    {
+        $this->analyse([__DIR__ . '/../Fixtures/CredentialCastBypass/Pwr0021UnionReceivers.php'], [
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 19],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 27],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'update'), 34],
+            [sprintf(self::MESSAGE, 'password', 'App\Models\CredentialCastBypass\User', 'hashed', 'increment'), 41],
+        ]);
+    }
+
     // -------------------------------------------------------------- GREEN ---
 
     public function testModelPathAndNonCredentialWritesAreClean(): void
@@ -943,6 +953,7 @@ final class ForbidCredentialCastBypassRuleTest extends RuleTestCase
             'App\Models\CredentialCastBypass\ConstantCastModel',
             'App\Models\CredentialCastBypass\ConstantCastPropertyModel',
             'App\Models\CredentialCastBypass\NestedLiteralCastModel',
+            'App\Models\CredentialCastBypass\Pwr0021Household',
             // The shape table's classes share ONE file, so a duplicate FQCN
             // would redirect every row of it at once rather than one model.
             ...array_map(
