@@ -65,6 +65,24 @@ jobs:
               with:
                   fetch-depth: 0
 
+            - name: Check the tag is the release commit
+              run: |
+                  set -euo pipefail
+                  TAG="${GITHUB_REF#refs/tags/}"
+                  VERSION="${TAG#v}"
+
+                  if awk '/^## \[Unreleased\]/ { found = 1; next } /^## \[/ { found = 0 } found' CHANGELOG.md | grep -q '[^[:space:]]'; then
+                      echo "::error::CHANGELOG.md still has content under [Unreleased] at tag $TAG: the release PR moves all of it under [$VERSION]."
+                      exit 1
+                  fi
+
+                  # A release is tagged on its PR's merge commit, which -S sees only when -m diffs it against main's first parent.
+                  REL_COMMIT=$(git log -1 --first-parent -m --format=%H -S"## [$VERSION]" -- CHANGELOG.md)
+                  if [ "$REL_COMMIT" != "$(git rev-parse HEAD)" ]; then
+                      echo "::error::Tag $TAG is on $(git rev-parse HEAD), but the [$VERSION] heading came in with ${REL_COMMIT:-no commit}: tag the release PR's merge commit."
+                      exit 1
+                  fi
+
             - name: Extract changelog for tag
               id: changelog
               run: |
