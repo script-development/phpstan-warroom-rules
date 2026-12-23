@@ -155,9 +155,6 @@ final class ForbidSwallowedBroadExceptionRule implements Rule
     }
 
     /**
-     * A call inside a closure, arrow function or class the catch only creates
-     * does not run there, so the search stops at those bodies.
-     *
      * @param array<mixed> $nodes
      */
     private static function callsNever(array $nodes, Scope $scope): bool
