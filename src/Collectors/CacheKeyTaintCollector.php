@@ -54,6 +54,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 
 use function array_any;
 use function array_filter;
@@ -806,9 +807,11 @@ final class CacheKeyTaintCollector implements Collector
                 return null;
             }
 
-            return match ($scope->resolveName($node->class)) {
-                Cache::class => 'cache',
-                RateLimiterFacade::class => 'rateLimiter',
+            $class = $scope->resolveName($node->class);
+
+            return match (true) {
+                ClassName::is($class, Cache::class) => 'cache',
+                ClassName::is($class, RateLimiterFacade::class) => 'rateLimiter',
                 default => null,
             };
         }

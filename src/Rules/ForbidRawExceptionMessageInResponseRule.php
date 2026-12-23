@@ -25,6 +25,7 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use Psr\Log\LoggerInterface;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\FacadeServices;
 use Throwable;
 
@@ -254,7 +255,7 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
             }
 
             if ($node instanceof StaticCall) {
-                if ($node->class instanceof Name && $scope->resolveName($node->class) === $sink['class']) {
+                if ($node->class instanceof Name && ClassName::is($scope->resolveName($node->class), $sink['class'])) {
                     return true;
                 }
 
@@ -362,7 +363,7 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
         if ($node instanceof StaticCall) {
             return in_array($methodName, self::LOGGER_METHODS, true)
                 && $node->class instanceof Name
-                && $scope->resolveName($node->class) === self::LOG_FACADE;
+                && ClassName::is($scope->resolveName($node->class), self::LOG_FACADE);
         }
 
         if (!in_array($methodName, self::LOGGER_METHODS, true)) {
@@ -373,7 +374,7 @@ final class ForbidRawExceptionMessageInResponseRule implements Rule
         if (
             $node->var instanceof FuncCall
             && $node->var->name instanceof Name
-            && $node->var->name->toString() === self::LOGGER_HELPER
+            && $node->var->name->toLowerString() === self::LOGGER_HELPER
         ) {
             return true;
         }

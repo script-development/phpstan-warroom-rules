@@ -21,6 +21,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use Psr\Log\LoggerInterface;
+use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
 use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
 use function in_array;
@@ -178,9 +179,7 @@ final class EnforceActionTransactionsRule implements Rule
                 continue;
             }
 
-            $typeName = $param->type->toString();
-
-            if (in_array($typeName, self::NON_DATABASE_TYPES, true)) {
+            if (ClassName::isAny($param->type->toString(), self::NON_DATABASE_TYPES)) {
                 $nonDbProperties[] = $param->var->name;
             }
         }

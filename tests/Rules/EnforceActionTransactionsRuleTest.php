@@ -77,6 +77,16 @@ final class EnforceActionTransactionsRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Actions.php',
+            ],
+            [],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new EnforceActionTransactionsRule;

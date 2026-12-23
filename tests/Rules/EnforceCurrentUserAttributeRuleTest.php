@@ -340,6 +340,20 @@ final class EnforceCurrentUserAttributeRuleTest extends RuleTestCase
         );
     }
 
+    public function testReadsAFunctionOrClassNameRegardlessOfCase(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/CurrentUserAttribute/_stubs.php',
+                __DIR__ . '/../Fixtures/CaseFolding/Names/Controllers.php',
+            ],
+            [
+                [self::EXPECTED_AUTH_HELPER, 39],
+                [self::EXPECTED_AUTH_FACADE, 44],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return $this->ruleOverride ?? new EnforceCurrentUserAttributeRule;
