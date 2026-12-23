@@ -36,9 +36,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * inside Actions. The two together cover both ways of raising an HTTP-layer
  * error from the domain layer.
  *
- * Detection is type-aware: the thrown expression's resolved type must be a
- * subtype of `Symfony\Component\HttpKernel\Exception\HttpExceptionInterface`
- * (which every member of the `HttpException` family implements). This catches:
+ * Detection is type-aware: the thrown expression's resolved type, or one
+ * member of it when it is a union, must be a subtype of
+ * `Symfony\Component\HttpKernel\Exception\HttpExceptionInterface` (which
+ * every member of the `HttpException` family implements). This catches:
  *
  *   - subclass throws the import-checking arch test would miss
  *     (`throw new NotFoundHttpException(...)`),
