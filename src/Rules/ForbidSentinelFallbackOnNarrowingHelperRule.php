@@ -117,6 +117,10 @@ use function var_export;
  *   - A helper result laundered through a variable
  *     (`$name = text($leaf); $name ?? ''`) — provenance is gone at the coalesce;
  *     closing it needs data-flow tracking, not a wider matcher.
+ *   - An array-key reader (`intValue(array $source, string $key): ?int`): the
+ *     same signature reads an external decode and the app's own row, and the
+ *     rule cannot tell which, so counting an `array` parameter would report
+ *     lookups.
  *
  * Known residual false positive: a first-party helper that takes a REQUIRED
  * `mixed` (or untyped) key AND returns a nullable scalar still matches even when
