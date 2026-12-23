@@ -63,6 +63,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | No `// ... existing code ...` comment and no body that only throws "not implemented". |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
+| `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | A model declares no `$fillable` / `$guarded` and no `#[Fillable]` / `#[Guarded]` / `#[Unguarded]`; every field is set by name. |
 | `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | A console command with a signature declares its options and arguments in the signature, or registers its `getOptions()` / `getArguments()` itself. |
 
 ### Rule details
@@ -95,6 +96,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | Function, method and closure bodies | Error on a comment of at most eight words that marks elided code (`// ... existing code ...`, `// rest of the method unchanged`, `// your logic goes here`), and on a body whose only statement throws a new exception whose literal message says it is not written yet (`Not implemented`, `TODO: …`, `stub`) or, with no message, whose class name contains `NotImplemented`. See below. |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
+| `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | Classes extending `Illuminate\Database\Eloquent\Model`, `Pivot` and `MorphPivot` included, and the traits they use | A `$fillable` or `$guarded` property, or a `#[Fillable]`, `#[Guarded]` or `#[Unguarded]` attribute (matched by resolved class name, so an alias counts), declared by the model or a trait it uses, whatever its value. |
 | `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | Concrete subclasses of `Illuminate\Console\Command` with a signature (a `$signature` default or a `#[Signature]` attribute on the class) that inherit or declare a `getOptions()` or `getArguments()` of their own, a trait's or an app parent's | Error when no constructor that runs reaches `specifyParameters()`: `Command::__construct()` calls it only without a signature, so those options and arguments are never registered and reading one throws at run time. See below. |
 
 ### `EnforceActionTransactionsRule` — write-method list
@@ -534,6 +536,14 @@ The receiver is matched by type: `Pest\Expectation` declares `$not` as `Pest\Exp
 The fix is one negation per value: `->not->toContain(a)->not->toContain(b)`. A value that was only an explanation goes in a message instead, such as `expect(str_contains($text, $secret))->toBeFalse('the secret never reaches the log')`.
 
 The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` leaves `tests/` out can run a second analysis over `tests/` that loads only this rule.
+
+### `ForbidArrayFillableModelRule` — where a declaration is reported, and `$guarded = ['*']`
+
+A declaration is reported once, on the class that makes it, at the class line: the model's own body, or a trait the model uses. A parent model in the app's code is reported at its own declaration, and its children are not reported again. A declaration inherited from a vendor class is never reported: Laravel's own `$fillable = []` and `$guarded = ['*']`, `Pivot`'s `$guarded = []`, and also a package's base model that declares one, which leaves a model extending it fillable from an array without a report. A property on a trait used through another trait is reported through the trait the model uses. An attribute there is not read, and Laravel does not read it either: it reads attributes on a model's direct traits only. The vendor-class limit is PWR-0045.
+
+Every declaration is reported whatever its value, `$guarded = ['*']` included, though on a model it repeats Laravel's totally-guarded default. On a pivot it does not: `Pivot` declares `$guarded = []`, so a pivot that redeclares `$guarded = ['*']` closes mass assignment. Silence that one in your own `phpstan.neon` on `forbidArrayFillableModel.massAssignmentDeclared` rather than removing the line.
+
+Laravel 12 has none of the three attributes, so there the rule reports the properties only. Existing models go in the consumer's baseline, which may only get shorter.
 
 ### `ForbidDeadCommandParametersRule` — what it follows, and when it declines
 

@@ -69,6 +69,15 @@ namespace Pest\Mixins;
 // `ForbidNegatedMultiValueExpectationRule` names it, as above.
 final class Expectation {}
 
+namespace Illuminate\Database\Eloquent\Attributes;
+
+// `ForbidArrayFillableModelRule` names them; `illuminate/database` 12 has none of the three.
+class Fillable {}
+
+class Guarded {}
+
+class Unguarded {}
+
 namespace Illuminate\Console;
 
 // `ForbidDeadCommandParametersRule` and its collectors name it; `illuminate/console` is not a dependency either.
