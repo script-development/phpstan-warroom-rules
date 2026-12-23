@@ -463,11 +463,8 @@ final class ForbidAdHocDateParsingRule implements Rule
      * whole ARRAY, however many parameters it fills — so reading that `Arg`'s
      * type asks "is this array a string", the analyser answers a confident no,
      * and `Carbon::parse(...$raw)` decodes a string in silence. The slot's type
-     * has to come from INSIDE the unpacked array, at the offset the slot
-     * actually lands on. `ForbidCredentialCastBypassRule::argumentAt()` returns
-     * an `Arg` and carries that blind spot on a payload spread; WR-1307 holds it,
-     * with whether both rules should read PHPStan's resolved parameter binding
-     * instead of mapping arguments by hand.
+     * has to come from INSIDE the unpacked array, at the element the slot
+     * actually lands on.
      *
      * @param list<string> $names accepted spellings of the parameter, because
      *                            Carbon and the two PHP natives disagree on
