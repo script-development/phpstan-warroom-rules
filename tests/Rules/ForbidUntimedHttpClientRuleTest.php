@@ -165,6 +165,27 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
         );
     }
 
+    public function testIgnoresSendOptionsTimeoutKey(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/CompliantSendOptionsTimeout.php'],
+            [],
+        );
+    }
+
+    public function testFlagsSendOptionsWithoutTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/ViolationSendOptionsNoTimeout.php'],
+            [
+                [self::MESSAGE, 18],
+                [self::MESSAGE, 19],
+                [self::MESSAGE, 20],
+                [self::MESSAGE, 22],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidUntimedHttpClientRule;

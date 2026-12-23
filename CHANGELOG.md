@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `ForbidUntimedHttpClientRule` — **false-positive narrowing.** `send($method, $url, $options)` merges its third argument into the request options, as `withOptions()` does, but the rule never read it, so `Http::send('GET', $url, ['timeout' => 5])` was reported. A `send()` whose options may carry a `'timeout'` key, on the facade or on a chain, is no longer reported. **Versioning:** patch.
+
 ### Changed
 
 - `CLAUDE.md`: the CI table said the `check` job resolves `illuminate/*` to the highest satisfying release; it runs `composer install`, so it installs the locked versions. **Versioning:** none.

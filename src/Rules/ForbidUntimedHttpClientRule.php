@@ -7,6 +7,7 @@ namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -37,8 +38,9 @@ use function mb_strtolower;
  *      so the alias (`$http` / `$httpClient` / `$client`) is irrelevant.
  *
  * A timeout is present when the visible chain contains a `->timeout(...)` call
- * OR a `->withOptions(...)` whose options may carry a `'timeout'` key, read by
- * TYPE (`withOptionsMayCarryTimeout()`). `connectTimeout()` alone is NOT
+ * OR a `->withOptions(...)` whose options may carry a `'timeout'` key, or the
+ * send's own options do (`send($method, $url, $options)`), read by TYPE
+ * (`optionsMayCarryTimeout()`). `connectTimeout()` alone is NOT
  * sufficient — it bounds
  * the handshake, not the response, so a hung server still stalls the caller;
  * Doctrine #8 wants the request timeout.
@@ -128,7 +130,7 @@ final class ForbidUntimedHttpClientRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         if ($node instanceof StaticCall) {
-            return $this->processStaticSend($node);
+            return $this->processStaticSend($node, $scope);
         }
 
         if ($node instanceof MethodCall) {
@@ -140,13 +142,17 @@ final class ForbidUntimedHttpClientRule implements Rule
 
     /**
      * A bare static send with no chain at all — `Http::get($url)` — can carry
-     * no timeout, so it is always a violation when rooted at the Http facade.
+     * a timeout only in `send()`'s own options.
      *
      * @return list<IdentifierRuleError>
      */
-    private function processStaticSend(StaticCall $node): array
+    private function processStaticSend(StaticCall $node, Scope $scope): array
     {
         if (!$this->isHttpFacade($node->class) || !$this->isSendVerb($node->name)) {
+            return [];
+        }
+
+        if ($this->sendOptionsMayCarryTimeout($node, $scope)) {
             return [];
         }
 
@@ -161,6 +167,10 @@ final class ForbidUntimedHttpClientRule implements Rule
     private function processChainedSend(MethodCall $node, Scope $scope): array
     {
         if (!$this->isSendVerb($node->name)) {
+            return [];
+        }
+
+        if ($this->sendOptionsMayCarryTimeout($node, $scope)) {
             return [];
         }
 
@@ -226,14 +236,24 @@ final class ForbidUntimedHttpClientRule implements Rule
         }
 
         if ($name === 'withoptions') {
-            return $this->withOptionsMayCarryTimeout($call, $scope);
+            return $this->optionsMayCarryTimeout($call->getArgs()[0]->value ?? null, $scope);
         }
 
         return false;
     }
 
     /**
-     * Tri-state collapse over the `withOptions()` argument, by TYPE:
+     * `send($method, $url, $options)` merges its third argument into the same
+     * request options as `withOptions()`. The other send verbs take no options.
+     */
+    private function sendOptionsMayCarryTimeout(MethodCall|StaticCall $send, Scope $scope): bool
+    {
+        return $this->methodName($send->name) === 'send'
+            && $this->optionsMayCarryTimeout($send->getArgs()[2]->value ?? null, $scope);
+    }
+
+    /**
+     * Tri-state collapse over a request options argument, by TYPE:
      *
      *   - constant array type carrying a `'timeout'` key (any union variant) —
      *     timed, chain is compliant;
@@ -246,16 +266,14 @@ final class ForbidUntimedHttpClientRule implements Rule
      * A variable holding a literal array resolves to a constant array type, so
      * it is seen through.
      */
-    private function withOptionsMayCarryTimeout(MethodCall|StaticCall $call, Scope $scope): bool
+    private function optionsMayCarryTimeout(?Expr $options, Scope $scope): bool
     {
-        $first = $call->getArgs()[0]->value ?? null;
-
-        if ($first === null) {
-            // `withOptions()` with no argument adds nothing to the request.
+        if ($options === null) {
+            // No options argument adds nothing to the request.
             return false;
         }
 
-        $constantArrays = $scope->getType($first)->getConstantArrays();
+        $constantArrays = $scope->getType($options)->getConstantArrays();
 
         if ($constantArrays === []) {
             return true;
