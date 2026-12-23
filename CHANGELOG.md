@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidDeadCommandParametersRule` — new rule, identifier `forbidDeadCommandParameters.neverRegistered`, with two collectors. Reports a console command with a signature, a `$signature` default or a `#[Signature]` attribute, whose `getOptions()` or `getArguments()` (its own, a trait's or an app parent's) is never read: `Illuminate\Console\Command::__construct()` calls `specifyParameters()` only without a signature. The rule follows the constructor that runs through `parent::` and `$this->` calls and the `configure()` / `configureDefaults()` hooks, so a class constructor that shadows a trait's registering one is reported, and it declines where that path leaves the analysed code. Measured on emmie: 2 (a dead `getOptions()` override, and a trait's `--tenants` behind a class constructor); kendo and lokalekeuze: 0. **Versioning:** 0.x minor, with new errors.
+
 ### Changed
 
 - `dependabot.yml`: one catch-all group per ecosystem takes every minor and patch update (`composer`, `github-actions`), so a week's minor and patch updates arrive as one pull request per ecosystem. The `illuminate` and `phpunit` groups take majors only, and any other major still comes as its own pull request. Both ecosystems stay weekly. **Versioning:** none.

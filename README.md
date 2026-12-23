@@ -63,6 +63,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | No `// ... existing code ...` comment and no body that only throws "not implemented". |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
+| `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | A console command with a signature declares its options and arguments in the signature, or registers its `getOptions()` / `getArguments()` itself. |
 
 ### Rule details
 
@@ -94,6 +95,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | Function, method and closure bodies | Error on a comment of at most eight words that marks elided code (`// ... existing code ...`, `// rest of the method unchanged`, `// your logic goes here`), and on a body whose only statement throws a new exception whose literal message says it is not written yet (`Not implemented`, `TODO: …`, `stub`) or, with no message, whose class name contains `NotImplemented`. See below. |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
+| `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | Concrete subclasses of `Illuminate\Console\Command` with a signature (a `$signature` default or a `#[Signature]` attribute on the class) that inherit or declare a `getOptions()` or `getArguments()` of their own, a trait's or an app parent's | Error when no constructor that runs reaches `specifyParameters()`: `Command::__construct()` calls it only without a signature, so those options and arguments are never registered and reading one throws at run time. See below. |
 
 ### `EnforceActionTransactionsRule` — write-method list
 
@@ -522,6 +524,14 @@ The receiver is matched by type: `Pest\Expectation` declares `$not` as `Pest\Exp
 The fix is one negation per value: `->not->toContain(a)->not->toContain(b)`. A value that was only an explanation goes in a message instead, such as `expect(str_contains($text, $secret))->toBeFalse('the secret never reaches the log')`.
 
 The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` leaves `tests/` out can run a second analysis over `tests/` that loads only this rule.
+
+### `ForbidDeadCommandParametersRule` — what it follows, and when it declines
+
+The rule follows the constructor that runs: the class's own, a trait's or a parent's, through `parent::` and `$this->` calls, and the `configure()` and `configureDefaults()` hooks the framework's constructors call. A trait's constructor counts only when the class declares none, so a class constructor that shadows a trait's registering one (stancl/tenancy's `HasATenantsOption`) is reported. Framework classes (`Illuminate\`, `Symfony\`) are taken as never calling `specifyParameters()` but from `Command::__construct()`, as in Laravel 13.48, and a `getOptions()` the framework itself declares is never reported.
+
+It declines, never reports, when the way to `specifyParameters()` passes through code the run did not analyse: a parent class or trait from a vendor package other than the framework, or one a partial run leaves out. PHPStan reads a trait's methods only when the trait's file is analysed, so a command whose constructor comes from a vendor trait is not reported either way. `phpstan analyse` on one file reports only what the analysed files settle. Abstract commands are not reported.
+
+The fix is to declare the options and arguments in the signature, or to call `$this->specifyParameters()` after `parent::__construct()`.
 
 ### Action namespace assumption
 
