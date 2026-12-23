@@ -231,6 +231,47 @@ class MarkedClient
         throw new ContextException(...['failed', 'context' => $caught]);
     }
 
+    /**
+     * @param array{string, int, null, ...<int, Throwable>} $arguments
+     */
+    public function unsealedShapeWithANullPrevious(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    /**
+     * @param array{string, int, Throwable, ...<int, string>} $arguments
+     */
+    public function unsealedShapeWithAListedThrowable(array $arguments): never
+    {
+        throw new ClientFailedException(...$arguments);
+    }
+
+    /**
+     * @param array{string, ...<int, string>} $first
+     */
+    public function spreadAfterAnUnsealedShape(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...[$caught]);
+    }
+
+    /**
+     * @param list<string>                       $first
+     * @param array{string, ...<int, Throwable>} $rest
+     */
+    public function unsealedShapeAfterAList(array $first, array $rest): never
+    {
+        throw new ClientFailedException(...$first, ...$rest);
+    }
+
+    /**
+     * @param list<string> $first
+     */
+    public function spreadAfterAListAndAShape(array $first, Throwable $caught): never
+    {
+        throw new ClientFailedException(...$first, ...['failed'], ...[$caught]);
+    }
+
     public function rethrows(Throwable $caught): never
     {
         throw $caught;

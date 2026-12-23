@@ -208,12 +208,6 @@ final class ForbidPreviousExceptionChainRule implements Rule
 
             $arrays = $type->isConstantArray()->yes() ? $type->getConstantArrays() : [];
 
-            foreach ($arrays as $array) {
-                if ($array->isUnsealed()->yes()) {
-                    $arrays = [];
-                }
-            }
-
             if ($arrays === []) {
                 $reach = $openFrom === null ? $starts : [...$starts, $openFrom];
                 $starts = [];
@@ -233,13 +227,21 @@ final class ForbidPreviousExceptionChainRule implements Rule
                 foreach ($array->getAllArrays() as $shape) {
                     $values = self::positionalValues($shape);
                     $at = static fn(int $i): Type => $shape->isKeyOrderKnown() ? $values[$i] : TypeCombinator::union(...$values);
+                    $extra = self::unsealedPositionalValue($shape);
+                    $ends = $openFrom === null ? [] : [$openFrom + count($values)];
 
                     foreach ($starts as $start) {
                         if ($position - $start < count($values)) {
                             $candidates[] = $at($position - $start);
+                        } elseif ($extra !== null) {
+                            $candidates[] = $extra;
                         }
 
-                        $nextStarts[] = $start + count($values);
+                        if ($extra === null) {
+                            $nextStarts[] = $start + count($values);
+                        } else {
+                            $ends[] = $start + count($values);
+                        }
                     }
 
                     if ($openFrom !== null) {
@@ -249,7 +251,13 @@ final class ForbidPreviousExceptionChainRule implements Rule
                             }
                         }
 
-                        $nextOpenFrom = min($nextOpenFrom ?? $openFrom + count($values), $openFrom + count($values));
+                        if ($extra !== null && $openFrom + count($values) <= $position) {
+                            $candidates[] = $extra;
+                        }
+                    }
+
+                    if ($ends !== []) {
+                        $nextOpenFrom = min([...($nextOpenFrom === null ? [] : [$nextOpenFrom]), ...$ends]);
                     }
                 }
             }
@@ -259,6 +267,17 @@ final class ForbidPreviousExceptionChainRule implements Rule
         }
 
         return $candidates === [] ? null : TypeCombinator::union(...$candidates);
+    }
+
+    /**
+     * The value type of an unsealed shape's extra elements that PHP passes by
+     * position after its listed ones, or null when it has none.
+     */
+    private static function unsealedPositionalValue(ConstantArrayType $shape): ?Type
+    {
+        $unsealed = $shape->isUnsealed()->yes() ? $shape->getUnsealedTypes() : null;
+
+        return $unsealed === null ? null : $unsealed[1];
     }
 
     /**
