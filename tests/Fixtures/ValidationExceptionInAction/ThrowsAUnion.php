@@ -7,6 +7,7 @@ namespace App\Actions\Account;
 use App\Exceptions\InvitationRefusedException;
 use Exception;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final readonly class ThrowsAUnion
 {
@@ -16,6 +17,11 @@ final readonly class ThrowsAUnion
     }
 
     public function domain(InvitationRefusedException $error): void
+    {
+        throw $error;
+    }
+
+    public function runtime(RuntimeException $error): void
     {
         throw $error;
     }

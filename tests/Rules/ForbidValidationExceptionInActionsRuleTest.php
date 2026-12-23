@@ -71,7 +71,7 @@ final class ForbidValidationExceptionInActionsRuleTest extends RuleTestCase
     public function testFlagsAUnionWithAValidationExceptionMember(): void
     {
         $this->analyse([self::FIXTURES . 'ThrowsAUnion.php'], [
-            [self::MESSAGE, 15],
+            [self::MESSAGE, 16],
         ]);
     }
 
