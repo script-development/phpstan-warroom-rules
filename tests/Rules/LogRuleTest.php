@@ -124,6 +124,22 @@ final class LogRuleTest extends RuleTestCase
      * WR-1291. PHP dispatches method names case-insensitively, so an upper- or
      * mixed-case call is read as its lower-case spelling.
      */
+    /**
+     * PWR-0017. Calls on a log the rule does not name: a method outside its
+     * lists, and a method name held in a variable, on an instance and
+     * statically.
+     */
+    public function testIgnoresCallsOnALogThatItDoesNotName(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/LogRule/AuditLog.php',
+                __DIR__ . '/../Fixtures/LogRule/ReadsAuditLog.php',
+            ],
+            [],
+        );
+    }
+
     public function testReadsAMethodNameRegardlessOfCase(): void
     {
         $this->analyse(
