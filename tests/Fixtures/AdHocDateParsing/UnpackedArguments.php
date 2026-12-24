@@ -143,4 +143,148 @@ final class UnpackedArguments
     {
         CarbonImmutable::create(...$components);
     }
+
+    public function unpackedUnderAnIntegerKey(string $raw): void
+    {
+        CarbonImmutable::parse(...[1 => $raw]);
+    }
+
+    public function unpackedUnderIntegerKeysAfterASpread(string $raw): void
+    {
+        Carbon::createFromFormat(...[3 => 'Y-m-d'], ...[7 => $raw]);
+    }
+
+    /**
+     * @param array{0?: string} $format
+     */
+    public function unpackedAfterASpreadOfVaryingLength(array $format, string $raw): void
+    {
+        Carbon::createFromFormat(...$format, ...[$raw]);
+    }
+
+    /**
+     * @param list<int> $components
+     */
+    public function unpackedAfterAList(array $components, string $raw): void
+    {
+        CarbonImmutable::parse(...$components, ...[$raw]);
+    }
+
+    /**
+     * @param array{1: string, 0: int} $shape
+     */
+    public function unpackedShapeInNoKnownOrder(array $shape): void
+    {
+        CarbonImmutable::parse(...$shape);
+    }
+
+    /**
+     * @param array{int, ...<int, string>} $shape
+     */
+    public function unpackedUnsealedShapeReachingTheSlot(array $shape): void
+    {
+        Carbon::createFromFormat(...$shape);
+    }
+
+    /**
+     * SILENT: PHP passes the one element as the format, whatever its key, and
+     * no time string reaches the decoded slot.
+     */
+    public function unpackedFormatUnderTheTimeKey(string $raw): void
+    {
+        Carbon::createFromFormat(...[1 => $raw]);
+    }
+
+    /**
+     * SILENT: the year is the listed integer, and the extra strings come after it.
+     *
+     * @param array{int, ...<int, string>} $components
+     */
+    public function unpackedUnsealedComponents(array $components): void
+    {
+        CarbonImmutable::create(...$components);
+    }
+
+    /**
+     * SILENT: the string lands on the format or past the time, never on it.
+     *
+     * @param array{int, int}|array{} $lead
+     */
+    public function unpackedAfterLengthsThatSkipTheSlot(array $lead, string $raw): void
+    {
+        Carbon::createFromFormat(...$lead, ...[$raw]);
+    }
+
+    /**
+     * SILENT, with the Traversable miss above: nothing behind it can be placed.
+     *
+     * @param Generator<int, int> $values
+     */
+    public function unpackedAfterATraversable(Generator $values, string $raw): void
+    {
+        CarbonImmutable::create(...$values, ...[$raw]);
+    }
+
+    /**
+     * @param array{0: int, 5: string} $shape
+     */
+    public function unpackedShapeWithAGapInItsKeys(array $shape): void
+    {
+        CarbonImmutable::parse(...$shape);
+    }
+
+    /**
+     * @param array{string, ...<int, int>} $lead
+     */
+    public function unpackedAfterAnUnsealedShape(array $lead, string $raw): void
+    {
+        Carbon::createFromLocaleFormat(...$lead, ...[$raw]);
+    }
+
+    /**
+     * @param list<int>                    $first
+     * @param array{int, ...<int, string>} $rest
+     */
+    public function unpackedUnsealedShapeAfterAList(array $first, array $rest): void
+    {
+        Carbon::createFromFormat(...$first, ...$rest);
+    }
+
+    /**
+     * @param list<int> $first
+     */
+    public function unpackedAfterAListAndAShape(array $first, string $raw): void
+    {
+        Carbon::createFromFormat(...$first, ...[5], ...[$raw]);
+    }
+
+    /**
+     * @param array{0: int, 1?: int, 2?: int} $lead
+     */
+    public function unpackedAfterTwoOptionalKeys(array $lead, string $raw): void
+    {
+        Carbon::createFromFormat(...$lead, ...[$raw]);
+    }
+
+    /**
+     * @param list<int>    $first
+     * @param list<string> $rest
+     */
+    public function unpackedListAfterAShapeThatFillsTheSlot(array $first, array $rest): void
+    {
+        CarbonImmutable::parse(...$first, ...[1, 2], ...$rest);
+    }
+
+    /**
+     * @param list<string> $rest
+     */
+    public function unpackedListAfterTheSlotIsFilled(array $rest): void
+    {
+        CarbonImmutable::parse(...[1, 2], ...$rest);
+    }
+
+    public function unpackedStringKeyIsNotAPosition(string $raw): void
+    {
+        Carbon::createFromFormat(...['Y-m-d', 'timezone' => $raw]);
+    }
 }
