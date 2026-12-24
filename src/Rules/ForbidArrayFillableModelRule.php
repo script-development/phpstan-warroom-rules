@@ -16,9 +16,15 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use ScriptDevelopment\PhpstanWarroomRules\Support\NamespacePrefix;
 
+use function mb_strlen;
+use function mb_strrpos;
 use function mb_strtolower;
+use function mb_substr;
 use function sprintf;
+use function str_replace;
+use function str_starts_with;
 
 /**
  * Forbids an Eloquent model that declares how it is filled from an array: a
@@ -42,10 +48,9 @@ use function sprintf;
  * line: in its own body, or through a trait it uses (Laravel reads the
  * attributes of a model's direct traits too). A parent model in the app's code
  * is reported at its own declaration, so its children are not reported again.
- * A declaration inherited from a vendor class is not reported: that covers
- * Laravel's own defaults and `Pivot`'s `$guarded = []`, and it is also a known
- * limit, since a model extending a package's base model that declares one is
- * fillable from an array without a report.
+ * A model that declares none of the five itself is reported for the nearest
+ * vendor parent that does. Laravel's own `Illuminate\Database\Eloquent`
+ * classes are never reported, so `Pivot`'s `$guarded = []` stays silent.
  *
  * Doctrine source: ADR-0019 (Explicit Model Hydration).
  *
@@ -56,6 +61,10 @@ final class ForbidArrayFillableModelRule implements Rule
     private const string IDENTIFIER = 'forbidArrayFillableModel.massAssignmentDeclared';
 
     private const array PROPERTIES = ['fillable', 'guarded'];
+
+    private const string ELOQUENT_NAMESPACE = 'Illuminate\Database\Eloquent';
+
+    private const string VENDOR_SEGMENT = '/vendor/';
 
     private const array ATTRIBUTES = [
         Fillable::class => '#[Fillable]',
@@ -83,6 +92,33 @@ final class ForbidArrayFillableModelRule implements Rule
             return [];
         }
 
+        $declarations = $this->declarationsOf($classReflection);
+
+        if ($declarations === []) {
+            $declarations = $this->vendorInheritedDeclarations($classReflection);
+        }
+
+        $errors = [];
+
+        foreach ($declarations as $declaration) {
+            $errors[] = RuleErrorBuilder::message(sprintf(
+                '%s declares %s, which sets how fill() mass-assigns its fields. Set each field by name; an existing model goes in the baseline (ADR-0019).',
+                $classReflection->getName(),
+                $declaration,
+            ))
+                ->identifier(self::IDENTIFIER)
+                ->line($node->getStartLine())
+                ->build();
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function declarationsOf(ClassReflection $classReflection): array
+    {
         $declarations = [];
 
         foreach (self::PROPERTIES as $property) {
@@ -107,20 +143,66 @@ final class ForbidArrayFillableModelRule implements Rule
             }
         }
 
-        $errors = [];
+        return $declarations;
+    }
 
-        foreach ($declarations as $declaration) {
-            $errors[] = RuleErrorBuilder::message(sprintf(
-                '%s declares %s, which sets how fill() mass-assigns its fields. Set each field by name; an existing model goes in the baseline (ADR-0019).',
-                $classReflection->getName(),
-                $declaration,
-            ))
-                ->identifier(self::IDENTIFIER)
-                ->line($node->getStartLine())
-                ->build();
+    /**
+     * Stops at the first parent that declares one, as Laravel reads the
+     * nearest declaration.
+     *
+     * @return list<string>
+     */
+    private function vendorInheritedDeclarations(ClassReflection $model): array
+    {
+        for ($parent = $model->getParentClass(); $parent !== null; $parent = $parent->getParentClass()) {
+            if (NamespacePrefix::contains(self::ELOQUENT_NAMESPACE, $parent->getName())) {
+                return [];
+            }
+
+            $declarations = $this->declarationsOf($parent);
+
+            if ($declarations === []) {
+                continue;
+            }
+
+            if (!$this->isVendorClassOf($parent, $model)) {
+                return [];
+            }
+
+            $inherited = [];
+
+            foreach ($declarations as $declaration) {
+                $inherited[] = sprintf('%s through parent %s', $declaration, $parent->getName());
+            }
+
+            return $inherited;
         }
 
-        return $errors;
+        return [];
+    }
+
+    /**
+     * Compares the folder, not only the segment, so an app checked out under
+     * some `vendor/` path does not count its own classes as vendor.
+     */
+    private function isVendorClassOf(ClassReflection $parent, ClassReflection $model): bool
+    {
+        $parentFile = $parent->getFileName();
+
+        if ($parentFile === null) {
+            return false;
+        }
+
+        $parentFile = str_replace('\\', '/', $parentFile);
+        $vendorAt = mb_strrpos($parentFile, self::VENDOR_SEGMENT);
+
+        if ($vendorAt === false) {
+            return false;
+        }
+
+        $vendorFolder = mb_substr($parentFile, 0, $vendorAt + mb_strlen(self::VENDOR_SEGMENT));
+
+        return !str_starts_with(str_replace('\\', '/', (string) $model->getFileName()), $vendorFolder);
     }
 
     /**
