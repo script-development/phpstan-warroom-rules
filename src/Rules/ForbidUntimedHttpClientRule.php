@@ -7,6 +7,7 @@ namespace ScriptDevelopment\PhpstanWarroomRules\Rules;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -27,6 +28,11 @@ use function mb_strtolower;
  * Forbids an outbound HTTP request built on Laravel's HTTP client that reaches
  * a terminal send verb (`get` / `post` / `put` / `patch` / `delete` / `head` /
  * `send`) without an explicit request timeout somewhere in the fluent chain.
+ * A chained dynamic verb (`->{$method}(...)`) counts as a send unless its type
+ * names only other methods: from an entry point, nothing before it in the
+ * chain can have set a timeout. One used mid-chain (`->{$m}()->get()`) is
+ * reported at the dynamic call too, since its type cannot tell a builder
+ * from a send.
  *
  * Two entry points are recognised, because both are in live fleet use:
  *
@@ -38,8 +44,9 @@ use function mb_strtolower;
  *      so the alias (`$http` / `$httpClient` / `$client`) is irrelevant.
  *
  * A timeout is present when the visible chain contains a `->timeout(...)` call
- * OR a `->withOptions(...)` whose options may carry a `'timeout'` key, read by
- * TYPE (`withOptionsMayCarryTimeout()`). `connectTimeout()` alone is NOT
+ * OR a `->withOptions(...)` whose options may carry a `'timeout'` key, or the
+ * send's own options do (`send($method, $url, $options)`), read by TYPE
+ * (`optionsMayCarryTimeout()`). `connectTimeout()` alone is NOT
  * sufficient — it bounds
  * the handshake, not the response, so a hung server still stalls the caller;
  * Doctrine #8 wants the request timeout.
@@ -129,7 +136,7 @@ final class ForbidUntimedHttpClientRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         if ($node instanceof StaticCall) {
-            return $this->processStaticSend($node);
+            return $this->processStaticSend($node, $scope);
         }
 
         if ($node instanceof MethodCall) {
@@ -141,13 +148,17 @@ final class ForbidUntimedHttpClientRule implements Rule
 
     /**
      * A bare static send with no chain at all — `Http::get($url)` — can carry
-     * no timeout, so it is always a violation when rooted at the Http facade.
+     * a timeout only in `send()`'s own options.
      *
      * @return list<IdentifierRuleError>
      */
-    private function processStaticSend(StaticCall $node): array
+    private function processStaticSend(StaticCall $node, Scope $scope): array
     {
         if (!$this->isHttpFacade($node->class) || !$this->isSendVerb($node->name)) {
+            return [];
+        }
+
+        if ($this->sendOptionsMayCarryTimeout($node, $scope)) {
             return [];
         }
 
@@ -161,7 +172,11 @@ final class ForbidUntimedHttpClientRule implements Rule
      */
     private function processChainedSend(MethodCall $node, Scope $scope): array
     {
-        if (!$this->isSendVerb($node->name)) {
+        if (!$this->isChainedSendVerb($node->name, $scope)) {
+            return [];
+        }
+
+        if ($this->sendOptionsMayCarryTimeout($node, $scope)) {
             return [];
         }
 
@@ -227,14 +242,64 @@ final class ForbidUntimedHttpClientRule implements Rule
         }
 
         if ($name === 'withoptions') {
-            return $this->withOptionsMayCarryTimeout($call, $scope);
+            return $this->optionsMayCarryTimeout($call->getArgs()[0]->value ?? null, $scope);
         }
 
         return false;
     }
 
     /**
-     * Tri-state collapse over the `withOptions()` argument, by TYPE:
+     * `send($method, $url, $options)` merges its options into the same request
+     * options as `withOptions()`. The other send verbs take no options, so a
+     * dynamic verb's are read only when its name may be `send`. A name that may
+     * also be another verb (`'get'|'send'`) passes on a timeout in its options:
+     * reporting it would flag a call that may be timed (ADR-0021).
+     */
+    private function sendOptionsMayCarryTimeout(MethodCall|StaticCall $send, Scope $scope): bool
+    {
+        return $this->mayBeSend($send->name, $scope)
+            && $this->optionsMayCarryTimeout($this->sendOptions($send), $scope);
+    }
+
+    private function mayBeSend(mixed $name, Scope $scope): bool
+    {
+        if (!$name instanceof Expr) {
+            return $this->methodName($name) === 'send';
+        }
+
+        $verbs = $scope->getType($name)->getConstantStrings();
+
+        if ($verbs === []) {
+            return true;
+        }
+
+        foreach ($verbs as $verb) {
+            if (mb_strtolower($verb->getValue()) === 'send') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `$options` by name, else the third argument.
+     */
+    private function sendOptions(MethodCall|StaticCall $send): ?Expr
+    {
+        $args = $send->getArgs();
+
+        foreach ($args as $arg) {
+            if ($arg->name?->toString() === 'options') {
+                return $arg->value;
+            }
+        }
+
+        return ($args[2] ?? null)?->value;
+    }
+
+    /**
+     * Tri-state collapse over a request options argument, by TYPE:
      *
      *   - constant array type carrying a `'timeout'` key (any union variant) —
      *     timed, chain is compliant;
@@ -247,16 +312,14 @@ final class ForbidUntimedHttpClientRule implements Rule
      * A variable holding a literal array resolves to a constant array type, so
      * it is seen through.
      */
-    private function withOptionsMayCarryTimeout(MethodCall|StaticCall $call, Scope $scope): bool
+    private function optionsMayCarryTimeout(?Expr $options, Scope $scope): bool
     {
-        $first = $call->getArgs()[0]->value ?? null;
-
-        if ($first === null) {
-            // `withOptions()` with no argument adds nothing to the request.
+        if ($options === null) {
+            // No options argument adds nothing to the request.
             return false;
         }
 
-        $constantArrays = $scope->getType($first)->getConstantArrays();
+        $constantArrays = $scope->getType($options)->getConstantArrays();
 
         if ($constantArrays === []) {
             return true;
@@ -293,6 +356,27 @@ final class ForbidUntimedHttpClientRule implements Rule
     private function isSendVerb(mixed $name): bool
     {
         return in_array($this->methodName($name), self::SEND_VERBS, true);
+    }
+
+    private function isChainedSendVerb(mixed $name, Scope $scope): bool
+    {
+        if (!$name instanceof Expr) {
+            return $this->isSendVerb($name);
+        }
+
+        $verbs = $scope->getType($name)->getConstantStrings();
+
+        if ($verbs === []) {
+            return true;
+        }
+
+        foreach ($verbs as $verb) {
+            if (in_array(mb_strtolower($verb->getValue()), self::SEND_VERBS, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function methodName(mixed $name): string

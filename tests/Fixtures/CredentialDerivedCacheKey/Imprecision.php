@@ -468,3 +468,27 @@ final readonly class DynamicProperties
         return $this->cache->get('vault:' . $box->{$field});
     }
 }
+
+final class Sealed
+{
+    public string $digest = '';
+}
+
+interface Sealer
+{
+    public function seal(string $secret): Sealed;
+}
+
+final readonly class WrittenFields
+{
+    public function __construct(
+        private Repository $cache,
+    ) {}
+
+    public function leaksAFieldAnUnanalysedCallFilledThatAnalysedCodeAlsoWrites(Vault $vault, Sealer $sealer, Sealed $blank): mixed
+    {
+        $blank->digest = 'none';
+
+        return $this->cache->get($sealer->seal($vault->api_key)->digest);
+    }
+}

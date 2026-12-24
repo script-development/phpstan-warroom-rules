@@ -15,3 +15,5 @@ parameters:
         # that six rules name as analysis anchors but this package deliberately
         # does not depend on. Read the file's own header before adding to it.
         - stubs/analysis-anchors.php
+        # The dead-code detector is suggested, not required: read the file's header.
+        - stubs/dead-code-detector.php

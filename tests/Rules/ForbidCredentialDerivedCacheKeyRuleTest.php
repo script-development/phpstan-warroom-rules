@@ -257,6 +257,7 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [self::message('get', 'Imprecision.php', 414), 414],
             [self::message('putMany', 'Imprecision.php', 444), 446],
             [self::message('putMany', 'Imprecision.php', 451), 453],
+            [self::message('get', 'Imprecision.php', 492), 492],
         ];
 
         $source = file_get_contents(self::FIXTURES . 'Imprecision.php');
@@ -303,6 +304,24 @@ final class ForbidCredentialDerivedCacheKeyRuleTest extends RuleTestCase
             [sprintf(self::MESSAGE, 'get', 'App\CredentialDerivedCacheKey\Models\Ledger::$iban (read at TaintPath.php:60), ' . self::VAULT_KEY . ' (read at TaintPath.php:59)') . ' Path: ' . self::path($file, 60, 61, 63) . '; ' . self::path($file, 59, 61, 63) . '.', 63],
             [self::message('get', $file, 68, self::path($file, 68, ...range(69, 88), ...[90])), 90],
             [self::message('get', $file, 95, self::path($file, 95, ...range(96, 105)) . ' -> ... -> ' . self::path($file, ...range(108, 117), ...[119])), 119],
+        ]);
+    }
+
+    public function testAPropertyReadTakesOnlyItsFieldWhereAnalysedCodeWritesIt(): void
+    {
+        $file = 'FieldSensitiveRead.php';
+
+        $this->analyse([self::MODELS, self::FIXTURES . $file], [
+            [self::message('get', $file, 38, self::path($file, 38, 17, 78)), 78],
+            [self::message('get', $file, 38, self::path($file, 38, 17, 85)), 85],
+            [self::message('get', $file, 97), 97],
+            [self::message('get', $file, 133), 135],
+            [self::message('get', $file, 164), 164],
+            [self::message('get', $file, 140), 169],
+            [self::message('get', $file, 152), 176],
+            [self::message('get', $file, 290), 292],
+            [self::message('get', $file, 304), 306],
+            [self::message('get', $file, 311, self::path($file, 311, 270, 311)), 311],
         ]);
     }
 

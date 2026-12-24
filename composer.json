@@ -24,7 +24,11 @@
     "require-dev": {
         "infection/infection": "^0.35.10",
         "laravel/pint": "^1.18",
-        "phpunit/phpunit": "^13.4"
+        "phpunit/phpunit": "^13.4",
+        "shipmonk/dead-code-detector": "1.6.1"
+    },
+    "suggest": {
+        "shipmonk/dead-code-detector": "Reports unused code through the opt-in dead-code.neon (tested against 1.6.1)"
     },
     "autoload": {
         "psr-4": {
