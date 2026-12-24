@@ -5,7 +5,6 @@ declare(strict_types = 1);
 namespace ScriptDevelopment\PhpstanWarroomRules\Tests\Type;
 
 use PHPStan\Testing\TypeInferenceTestCase;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Direct type-inference coverage for ConnectionTransactionReturnTypeExtension.
@@ -28,19 +27,22 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class ConnectionTransactionReturnTypeExtensionTest extends TypeInferenceTestCase
 {
     /**
-     * @return iterable<mixed>
+     * PWR-0015. The fixture is analysed in the test body, not in a data
+     * provider: PHPUnit runs providers before it starts collecting coverage,
+     * so an analysis there reaches the extension unseen by the coverage
+     * report and by Infection, which then reports killed mutants as escaped.
+     * Each assertion's failure message names its fixture line.
      */
-    public static function dataFileAsserts(): iterable
+    public function testFileAsserts(): void
     {
-        yield from self::gatherAssertTypes(
+        $asserts = self::gatherAssertTypes(
             __DIR__ . '/../Fixtures/ConnectionTransactionReturnType/transaction-return-type.php',
         );
-    }
+        self::assertNotSame([], $asserts);
 
-    #[DataProvider('dataFileAsserts')]
-    public function testFileAsserts(string $assertType, string $file, ...$args): void
-    {
-        $this->assertFileAsserts($assertType, $file, ...$args);
+        foreach ($asserts as $assert) {
+            $this->assertFileAsserts(...$assert);
+        }
     }
 
     public static function getAdditionalConfigFiles(): array
