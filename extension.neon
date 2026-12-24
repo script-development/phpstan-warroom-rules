@@ -281,6 +281,9 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidArrayFillableModelRule
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidPreviousExceptionChainRule
+        tags: [phpstan.rules.rule]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector
         tags: [phpstan.collector]
     -
