@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `EnforceActionTransactionsRuleTest` analyses `Pwr0014Shapes.php`, one Action for each mutant of the rule that escaped the full run on `main` at `bf26e4f` and is not equivalent: a property read named like a write method; another object's property, or a method of the Action, named like a store property; a guard on `DB::transactionLevel()`, on a variable method name, or on another connection method compared to `0`; `DB::transaction()`; a destructuring list with a skipped item. Each of those nine mutants turns the test red. The other two change only a PHP warning, never what the rule reports: `$executeMethod === null && …` and `!$expr instanceof Variable && …`. The test's docblock no longer points at a follow-up that was never filed (PWR-0014). **Versioning:** none.
+
 ## [0.15.0] — 2026-12-24
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.15`, and it requires `phpstan/phpstan` `^2.3`. Five new rules: `ForbidArrayFillableModelRule`, `ForbidValidationExceptionInActionsRule`, `ForbidRelationLoadInResourceDataRule`, `ForbidPreviousExceptionChainRule` and `ForbidDeadCommandParametersRule`. `LogBuilderTruncateRule` reports every builder write to a log table, with two new method markers, and an option value that names no class or method now stops analysis. `dead-code.neon` is opt-in. Summed from the entries below, measured on 2026-12-23 at each consumer's `development` head with its own config: emmie 230 new errors, lokalekeuze 61, kendo 16; 7 of emmie's inline ignores and 1 of lokalekeuze's no longer match.
