@@ -225,5 +225,13 @@ namespace Illuminate\Support\Facades {
         {
             return new Response;
         }
+
+        /**
+         * @param array<string, mixed> $options
+         */
+        public static function send(string $method, string $url, array $options = []): Response
+        {
+            return new Response;
+        }
     }
 }

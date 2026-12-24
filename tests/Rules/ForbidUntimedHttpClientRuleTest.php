@@ -165,6 +165,28 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
         );
     }
 
+    public function testIgnoresSendOptionsTimeoutKey(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/CompliantSendOptionsTimeout.php'],
+            [],
+        );
+    }
+
+    public function testFlagsSendOptionsWithoutTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/ViolationSendOptionsNoTimeout.php'],
+            [
+                [self::MESSAGE, 18],
+                [self::MESSAGE, 19],
+                [self::MESSAGE, 20],
+                [self::MESSAGE, 22],
+                [self::MESSAGE, 23],
+            ],
+        );
+    }
+
     public function testReadsAClassNameRegardlessOfCase(): void
     {
         $this->analyse(
@@ -172,6 +194,39 @@ final class ForbidUntimedHttpClientRuleTest extends RuleTestCase
             [
                 [self::MESSAGE, 16],
             ],
+        );
+    }
+
+    public function testFlagsDynamicVerbWithoutTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/ViolationDynamicVerbNoTimeout.php'],
+            [
+                [self::MESSAGE, 24],
+                [self::MESSAGE, 25],
+                [self::MESSAGE, 26],
+                [self::MESSAGE, 27],
+                [self::MESSAGE, 29],
+            ],
+        );
+    }
+
+    public function testIgnoresDynamicVerbAfterTimeout(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/UntimedHttpClient/CompliantDynamicVerbTimeout.php'],
+            [],
+        );
+    }
+
+    public function testIgnoresDynamicVerbOffAnEntryPoint(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/UntimedHttpClient/IgnoredDynamicVerb.php',
+                __DIR__ . '/../Fixtures/UntimedHttpClient/IgnoredNonHttpReceiver.php',
+            ],
+            [],
         );
     }
 
