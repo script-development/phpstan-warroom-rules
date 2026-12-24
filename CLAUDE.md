@@ -85,7 +85,7 @@ Phase 2 expands the rule set: `EnforceAuditSnapshotOnRetryRule` (ADR-0001 §Snap
 | `composer test:coverage` | PHPUnit with clover coverage output (`build/logs/clover.xml`) |
 | `composer coverage:check` | Line-coverage threshold gate (`bin/coverage-check.php`), at 90 % |
 | `composer mutation` | Run Infection mutation testing (developer-facing, `--threads=max --show-mutations`) |
-| `composer mutation:ci` | Run Infection with `--logger-github` for inline PR annotations + threshold gate. `--with-uncovered` mutates lines no test reaches too and counts them as escaped against `--min-msi`, so deleting a test lowers the score; `--min-covered-msi` leaves them out (PWR-0016) |
+| `composer mutation:ci` | Run Infection with `--logger-github` for inline PR annotations + threshold gate. `--with-uncovered` mutates lines no test reaches too and counts them as escaped against `--min-msi` (75), so deleting a test lowers the score; `--min-covered-msi` (80) leaves them out (PWR-0016, PWR-0017) |
 | `composer phpstan` | Self-analysis on the package's own source |
 | `composer format` | Pint write |
 | `composer format:check` | Pint check |

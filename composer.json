@@ -55,7 +55,7 @@
         "test:coverage": "phpunit --coverage-clover=build/logs/clover.xml --coverage-text",
         "coverage:check": "@php bin/coverage-check.php build/logs/clover.xml 90",
         "mutation": "infection --threads=max --show-mutations",
-        "mutation:ci": "infection --threads=4 --no-progress --logger-github --with-uncovered --min-msi=75 --min-covered-msi=75",
+        "mutation:ci": "infection --threads=4 --no-progress --logger-github --with-uncovered --min-msi=75 --min-covered-msi=80",
         "phpstan": "phpstan analyse",
         "format": "pint",
         "format:check": "pint --test"
