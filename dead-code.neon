@@ -1,0 +1,23 @@
+parameters:
+    shipmonkDeadCode:
+        usageProviders:
+            laravel:
+                enabled: true
+            eloquent:
+                enabled: true
+            blade:
+                enabled: true
+
+services:
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\RouteAbilityUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\BroadcastPayloadUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\ScopeAttributeUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
