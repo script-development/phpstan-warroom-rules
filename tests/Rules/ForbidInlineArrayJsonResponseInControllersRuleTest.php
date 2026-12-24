@@ -108,6 +108,21 @@ final class ForbidInlineArrayJsonResponseInControllersRuleTest extends RuleTestC
         );
     }
 
+    /**
+     * PWR-0002. A json() call on a closure's result: the receiver is a
+     * function call whose callee is not a name, so it is not response().
+     */
+    public function testIgnoresJsonCalledOnAClosuresResult(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/../Fixtures/InlineArrayJsonResponse/_stubs.php',
+                __DIR__ . '/../Fixtures/InlineArrayJsonResponse/ClosureReceiverJsonCall.php',
+            ],
+            [],
+        );
+    }
+
     public function testIgnoresArrayPayloadOutsideControllers(): void
     {
         $this->analyse(
