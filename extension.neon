@@ -281,12 +281,24 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidArrayFillableModelRule
         tags: [phpstan.rules.rule]
     -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidPreviousExceptionChainRule
+        tags: [phpstan.rules.rule]
+    -
         class: ScriptDevelopment\PhpstanWarroomRules\Collectors\CacheKeyTaintCollector
         tags: [phpstan.collector]
     -
         # Reads model casts through the ForbidCredentialCastBypassRule service
         # above (autowired by type), so it inherits that rule's parser wiring.
         class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidCredentialDerivedCacheKeyRule
+        tags: [phpstan.rules.rule]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ConsoleCommandCollector
+        tags: [phpstan.collector]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Collectors\ConsoleCommandMethodCollector
+        tags: [phpstan.collector]
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\Rules\ForbidDeadCommandParametersRule
         tags: [phpstan.rules.rule]
     -
         class: ScriptDevelopment\PhpstanWarroomRules\Type\ConnectionTransactionReturnTypeExtension
