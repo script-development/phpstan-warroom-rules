@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `ForbidInlineArrayJsonResponseInControllersRuleTest` and `ForbidResourceWrappedInJsonResponseRuleTest` each analyse a `json()` called on a closure's result, `$factory()->json([...])`: a function call whose callee is not a name, so it is not `response()` and the rule stays silent. With the receiver check's `||` turned into `&&`, each rule calls `toLowerString()` on the callee `Variable` and the test errors; on `main` at `bf26e4f` that mutant escaped the full run in both rules. `ForbidResourceWrappedInJsonResponseRuleTest` also hands a resource to a variable method name on `response()`, to `response()->make()` and to a class other than `JsonResponse`, and expects nothing: the three other mutants of that rule's matcher that escaped the same run now turn it red (PWR-0002). **Versioning:** none.
 - `ReportIgnoresWithoutCommentsTest` pins a mixed directive, `@phpstan-ignore a (reason), b`: the bare `b` is reported as `ignore.noComment`, and PHPStan then drops the whole directive, so both `a`'s and `b`'s errors come back. Read in PHPStan 2.4.0's `FileAnalyser`, which unsets the line's ignore at the first identifier without a comment. Turning `reportIgnoresWithoutComments` off in `extension.neon` turns the test red (PWR-0034). **Versioning:** none.
 
 ## [0.15.0] — 2026-12-24

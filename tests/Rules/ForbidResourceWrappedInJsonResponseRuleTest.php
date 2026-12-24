@@ -67,6 +67,31 @@ final class ForbidResourceWrappedInJsonResponseRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * PWR-0002. A json() call on a closure's result: the receiver is a
+     * function call whose callee is not a name, so it is not response().
+     */
+    public function testIgnoresJsonCalledOnAClosuresResult(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ResourceWrappedInJsonResponse/ClosureReceiverResourceJsonCall.php'],
+            [],
+        );
+    }
+
+    /**
+     * PWR-0002. A resource reaches neither `response()->json()` nor
+     * `new JsonResponse()`: through a variable method name, another factory
+     * method on response(), or another class.
+     */
+    public function testIgnoresAResourceHandedToAnythingButJson(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../Fixtures/ResourceWrappedInJsonResponse/NotAJsonResponseCall.php'],
+            [],
+        );
+    }
+
     public function testIgnoresResourceWrappedOutsideControllers(): void
     {
         $this->analyse(
