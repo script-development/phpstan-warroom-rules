@@ -65,7 +65,7 @@ foreach (['tests/Rules', 'tests/Type'] as $testDirectory) {
 
 $importedSources = static function(string $testPath) use ($root, $testSources): array {
     $source = $testSources[$testPath] ?? (string) file_get_contents($root . '/' . $testPath);
-    preg_match_all('/^use ' . preg_quote(PACKAGE_NAMESPACE, '/') . '((?:Rules|Type)\\\\\w+);/m', $source, $matches);
+    preg_match_all('/^use ' . preg_quote(PACKAGE_NAMESPACE, '/') . '((?:\w+\\\)+\w+);/m', $source, $matches);
     $paths = [];
 
     foreach ($matches[1] as $class) {
@@ -113,7 +113,7 @@ foreach ($diff as $line) {
         continue;
     }
 
-    if (preg_match('#^src/(Rules|Type)/\w+\.php$#', $path) === 1) {
+    if (preg_match('#^src/(Rules|Type|Collectors)/\w+\.php$#', $path) === 1) {
         $scope[$path] = true;
         fwrite(\STDERR, "scoped  {$change} {$path}\n");
 
