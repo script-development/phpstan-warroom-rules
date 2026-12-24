@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `ReportIgnoresWithoutCommentsTest` pins a mixed directive, `@phpstan-ignore a (reason), b`: the bare `b` is reported as `ignore.noComment`, and PHPStan then drops the whole directive, so both `a`'s and `b`'s errors come back. Read in PHPStan 2.4.0's `FileAnalyser`, which unsets the line's ignore at the first identifier without a comment. Turning `reportIgnoresWithoutComments` off in `extension.neon` turns the test red (PWR-0034). **Versioning:** none.
+
 ## [0.15.0] — 2026-12-24
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.15`, and it requires `phpstan/phpstan` `^2.3`. Five new rules: `ForbidArrayFillableModelRule`, `ForbidValidationExceptionInActionsRule`, `ForbidRelationLoadInResourceDataRule`, `ForbidPreviousExceptionChainRule` and `ForbidDeadCommandParametersRule`. `LogBuilderTruncateRule` reports every builder write to a log table, with two new method markers, and an option value that names no class or method now stops analysis. `dead-code.neon` is opt-in. Summed from the entries below, measured on 2026-12-23 at each consumer's `development` head with its own config: emmie 230 new errors, lokalekeuze 61, kendo 16; 7 of emmie's inline ignores and 1 of lokalekeuze's no longer match.
