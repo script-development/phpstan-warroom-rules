@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `ConnectionTransactionReturnTypeExtensionTest` analyses its fixture in the test body, not in a data provider. PHPUnit runs a provider before it collects coverage, so the extension's lines 42-60 showed 0 hits and Infection reported 4 of its 6 mutants as escaped, `getName() === 'transaction'` turned `!==` among them, though applying it by hand fails the test. Scoped to the extension, Infection now kills all 6 (100 %, from 33.33 % on `main` at `bf26e4f`), and coverage reads lines 42, 44, 48, 50, 54, 56 and 60 as hit; the three early `return null` exits stay uncovered and hold no mutant. Each assertion's failure message still names its fixture line (PWR-0015). **Versioning:** none.
+
 ## [0.15.0] — 2026-12-24
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.15`, and it requires `phpstan/phpstan` `^2.3`. Five new rules: `ForbidArrayFillableModelRule`, `ForbidValidationExceptionInActionsRule`, `ForbidRelationLoadInResourceDataRule`, `ForbidPreviousExceptionChainRule` and `ForbidDeadCommandParametersRule`. `LogBuilderTruncateRule` reports every builder write to a log table, with two new method markers, and an option value that names no class or method now stops analysis. `dead-code.neon` is opt-in. Summed from the entries below, measured on 2026-12-23 at each consumer's `development` head with its own config: emmie 230 new errors, lokalekeuze 61, kendo 16; 7 of emmie's inline ignores and 1 of lokalekeuze's no longer match.
