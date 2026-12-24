@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `bin/mutation-scope.php` scopes a changed test or fixture to every package class its tests import, not only those under `Rules\` and `Type\`, and a changed `src/Collectors/` file to that file. Before, a pull request touching only `ForbidCredentialDerivedCacheKeyRule`'s tests or fixtures never mutated `CacheKeyTaintCollector`, which they import, and a `Support\` class a test imports was left out the same way. A changed collector ran the full set and now runs its own file. **Versioning:** none.
+- `tests/Bin/MutationScopeTest.php` drives `bin/mutation-scope.php` against a throwaway git repository: a changed rule, type extension or collector; a test, with and without a package import; a fixture, inside and outside `App\`, named by a type test, named by no test, or in a directory that only shares a named one's prefix; documentation; configuration; a deletion; a mix of scoped and unmappable paths; and the three refusals (no base, a base git cannot read, an empty diff). STDOUT and STDERR are compared whole. Each of 17 hand-written mutants of the script turns it red (PWR-0016). **Versioning:** none.
+
 ## [0.15.0] — 2026-12-24
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.15`, and it requires `phpstan/phpstan` `^2.3`. Five new rules: `ForbidArrayFillableModelRule`, `ForbidValidationExceptionInActionsRule`, `ForbidRelationLoadInResourceDataRule`, `ForbidPreviousExceptionChainRule` and `ForbidDeadCommandParametersRule`. `LogBuilderTruncateRule` reports every builder write to a log table, with two new method markers, and an option value that names no class or method now stops analysis. `dead-code.neon` is opt-in. Summed from the entries below, measured on 2026-12-23 at each consumer's `development` head with its own config: emmie 230 new errors, lokalekeuze 61, kendo 16; 7 of emmie's inline ignores and 1 of lokalekeuze's no longer match.
