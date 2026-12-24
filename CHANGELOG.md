@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-24
+
+**Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.15`, and it requires `phpstan/phpstan` `^2.3`. Five new rules: `ForbidArrayFillableModelRule`, `ForbidValidationExceptionInActionsRule`, `ForbidRelationLoadInResourceDataRule`, `ForbidPreviousExceptionChainRule` and `ForbidDeadCommandParametersRule`. `LogBuilderTruncateRule` reports every builder write to a log table, with two new method markers, and an option value that names no class or method now stops analysis. `dead-code.neon` is opt-in. Summed from the entries below, measured on 2026-12-23 at each consumer's `development` head with its own config: emmie 230 new errors, lokalekeuze 61, kendo 16; 7 of emmie's inline ignores and 1 of lokalekeuze's no longer match.
+
 ### Added
 
 - `dead-code.neon`, an opt-in config for `shipmonk/dead-code-detector`, which the package now suggests. It turns on the detector's Laravel, Eloquent and Blade providers and registers three usage providers of this package: a policy method reached by a route's `->can()`, through a class name or a route parameter typed in the route's action; a public property of a `ShouldBroadcast` event without `broadcastWith()`; a model method marked `#[Scope]`. `extension.neon` does not include it, so nothing changes for a consumer that doesn't include it. Measured 2026-12-23 with the detector at 1.6.1 and its providers on, before and after this file's providers: kendo 197 findings to 119 (32 route abilities, 31 broadcast properties, 15 scopes), emmie 712 to 668 (44 scopes), lokalekeuze 840 to 824 (15 route abilities, 1 scope); a planted unused method was still reported in each. **Versioning:** 0.x minor.
@@ -417,7 +421,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Test coverage is smoke-level for v0.1.0; full matrix for `EnforceActionTransactionsRule` (non-DB property exclusions, nested closure transaction detection, full 18-method write list) lands in a follow-up.
 - Action namespace assumption: rules that scope to Actions match `App\Actions\*`. Lift to a parameter when a non-conforming territory onboards.
 
-[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.15.0
 [0.14.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.14.0
 [0.13.1]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.13.1
 [0.13.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.13.0
