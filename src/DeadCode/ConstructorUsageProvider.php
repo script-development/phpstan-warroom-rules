@@ -6,10 +6,12 @@ namespace ScriptDevelopment\PhpstanWarroomRules\DeadCode;
 
 use Illuminate\Database\Seeder;
 use PhpParser\Node;
+use PhpParser\Node\Attribute;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Closure;
-use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
@@ -26,12 +28,11 @@ use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
 use function array_map;
 use function array_values;
 use function preg_match;
-use function str_starts_with;
 
 /**
  * Laravel's container calls the constructor of a class that is a parameter's
- * type or is handed over as `Service::class`. A policy and a seeder it finds by
- * name, and `Event::dispatch()` calls the event's own.
+ * type, or whose `Service::class` goes into a call, an attribute or a list. A
+ * policy and a seeder it finds by name.
  */
 final class ConstructorUsageProvider implements MemberUsageProvider
 {
@@ -73,10 +74,23 @@ final class ConstructorUsageProvider implements MemberUsageProvider
             return self::typesOf($node->params);
         }
 
-        $hands = $node instanceof ClassConstFetch && $node->name instanceof Identifier && $node->name->toLowerString() === 'class';
-        $dispatches = $node instanceof StaticCall && $node->name instanceof Identifier && str_starts_with($node->name->toLowerString(), 'dispatch');
+        $handed = match (true) {
+            $node instanceof CallLike => $node->getArgs(),
+            $node instanceof Attribute => $node->args,
+            $node instanceof Array_ => $node->items,
+            default => [],
+        };
+        $classes = [];
 
-        return ($hands || $dispatches) && $node->class instanceof Name && !$node->class->isSpecialClassName() ? [$node->class] : [];
+        foreach ($handed as $item) {
+            $value = $item->value;
+
+            if ($value instanceof ClassConstFetch && $value->class instanceof Name && !$value->class->isSpecialClassName() && $value->name instanceof Identifier && $value->name->toLowerString() === 'class') {
+                $classes[] = $value->class;
+            }
+        }
+
+        return $classes;
     }
 
     /**

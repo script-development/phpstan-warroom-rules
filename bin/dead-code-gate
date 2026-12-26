@@ -49,11 +49,12 @@ try {
         throw new Broken("There is no {$config}.");
     }
 
-    // Outside vendor, because the detector counts all of vendor as used.
-    $directory = sys_get_temp_dir() . '/dead-code-gate-' . md5((string) realpath($config));
+    // Outside vendor, because the detector counts all of vendor as used. The path stays the same, for PHPStan's result cache.
+    exec('git rev-parse --path-format=absolute --git-path dead-code-gate-' . md5((string) realpath($config)), $path, $status);
+    $directory = $path[0] ?? '';
 
-    if (!is_dir($directory) && !mkdir($directory)) {
-        throw new Broken("{$directory} could not be made.");
+    if ($status !== 0 || (!is_dir($directory) && !mkdir($directory))) {
+        throw new Broken("The git folder has no room for the check's own files: {$directory}");
     }
 
     file_put_contents("{$directory}/DeadCodeControl.php", NewDeadCode::CONTROL_SOURCE);

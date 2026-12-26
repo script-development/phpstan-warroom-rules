@@ -46,16 +46,35 @@ final class Handed
     }
 }
 
-final class Dispatched
+final class Listed
 {
     public function __construct()
     {
-        echo 'dispatched';
+        echo 'listed';
     }
+}
 
-    public static function dispatch(): void
+final class InAttribute
+{
+    public function __construct()
     {
-        echo 'dispatch';
+        echo 'attribute';
+    }
+}
+
+final class Compared
+{
+    public function __construct()
+    {
+        echo 'compared';
+    }
+}
+
+final class Returned
+{
+    public function __construct()
+    {
+        echo 'returned';
     }
 }
 
@@ -84,7 +103,7 @@ final class OnlyStatic
 
     public static function name(): string
     {
-        return self::class;
+        return mb_trim(self::class);
     }
 }
 
@@ -109,10 +128,16 @@ final class Reader
     }
 }
 
+function named(): string
+{
+    return Returned::class;
+}
+
+#[\Deprecated(InAttribute::class)]
 function start(): void
 {
     (new Reader)->read(...app()->make(Handed::class));
-    Dispatched::dispatch();
+    var_dump(trim(...), [Listed::class], named() === Compared::class);
     echo OnlyStatic::name();
     array_map(static function(InClosure $one): void { var_dump($one); }, []);
     array_map(static fn(InArrow $one): bool => $one instanceof InArrow, []);

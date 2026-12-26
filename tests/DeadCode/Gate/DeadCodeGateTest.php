@@ -169,6 +169,21 @@ final class DeadCodeGateTest extends TestCase
         self::assertSame(2, $this->gate()[0]);
     }
 
+    public function testItWritesNothingThroughTheSharedTemporaryFolder(): void
+    {
+        $name = 'dead-code-gate-' . md5(realpath($this->repository) . '/gate.neon');
+        $this->write("tmp/{$name}/kept", '');
+        $this->write('tmp/theirs', 'theirs');
+        symlink("{$this->repository}/tmp/theirs", "{$this->repository}/tmp/{$name}/gate.neon");
+        $this->commit();
+
+        [$status, $output] = $this->gate(environment: "TMPDIR={$this->repository}/tmp");
+
+        self::assertSame(0, $status, $output);
+        self::assertSame('theirs', file_get_contents("{$this->repository}/tmp/theirs"));
+        self::assertFileExists("{$this->repository}/.git/{$name}/gate.neon");
+    }
+
     public function testAnInterfaceNobodyCallsFailsOnItsClass(): void
     {
         $this->write('app/Point.php', '<?php namespace App; interface Point { public function run(): int; }');
@@ -202,9 +217,9 @@ final class DeadCodeGateTest extends TestCase
     /**
      * @return array{int, string}
      */
-    private function gate(string $base = 'HEAD^1', string $config = 'gate.neon', string $inActions = ''): array
+    private function gate(string $base = 'HEAD^1', string $config = 'gate.neon', string $inActions = '', string $environment = ''): array
     {
-        return $this->shell("GITHUB_ACTIONS={$inActions} " . PHP_BINARY . ' ' . escapeshellarg((string) realpath(self::PACKAGE . '/bin/dead-code-gate')) . " {$base} {$config}");
+        return $this->shell("GITHUB_ACTIONS={$inActions} {$environment} " . PHP_BINARY . ' ' . escapeshellarg((string) realpath(self::PACKAGE . '/bin/dead-code-gate')) . " {$base} {$config}");
     }
 
     private function commit(): void
