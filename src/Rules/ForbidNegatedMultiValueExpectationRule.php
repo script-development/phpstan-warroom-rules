@@ -24,7 +24,7 @@ use function in_array;
 use function sprintf;
 
 /**
- * Forbids a negated Pest expectation that checks several values at once.
+ * Forbids a negated Pest expectation that checks several things at once.
  *
  * `toContain()` and `toContainEqual()` assert each of their values in turn, and
  * `toHaveProperties()` each name of its list. A negated expectation passes as soon
@@ -32,6 +32,12 @@ use function sprintf;
  * and `b` are both there: a check that a secret or a name is absent passes while
  * one of them leaks. An explanation passed as the second value is a value too, so
  * such a line can never fail. `->each->not->…` runs the same negation per item.
+ *
+ * `toHaveKey()` and `toHaveProperty()` read their second argument as the value the
+ * key or property holds, so `->not->toHaveKey($key, 'explanation')` passes while
+ * the key is there. A second argument is reported whatever it is, one meant as a
+ * value included, and so is a spread one, which can hold it; the message says how
+ * to write either. A `message:` by name passes.
  *
  * The receiver is matched by type: Pest declares `$not` as `OppositeExpectation`
  * on `Pest\Expectation`, and `EachExpectation` mixes that declaration in, so
@@ -53,6 +59,8 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
 
     private const string NAMES_METHOD = 'tohaveproperties';
 
+    private const array VALUE_SECOND_METHODS = ['tohavekey', 'tohaveproperty'];
+
     private const string NEGATION_MEMBER = 'not';
 
     public function getNodeType(): string
@@ -68,8 +76,9 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
 
         $method = $node->name->toLowerString();
         $allOf = in_array($method, self::ALL_OF_METHODS, true);
+        $valueSecond = in_array($method, self::VALUE_SECOND_METHODS, true);
 
-        if (!$allOf && $method !== self::NAMES_METHOD) {
+        if (!$allOf && !$valueSecond && $method !== self::NAMES_METHOD) {
             return [];
         }
 
@@ -78,6 +87,19 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
         }
 
         $arguments = $node->getArgs();
+
+        if ($valueSecond) {
+            return self::givesAValue($arguments) ? [
+                RuleErrorBuilder::message(sprintf(
+                    'A negated %1$s() with a second or a spread argument can pass while the %2$s is there: Pest reads the second as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
+                    $node->name->toString(),
+                    $method === 'tohavekey' ? 'key' : 'property',
+                ))
+                    ->identifier('forbidNegatedMultiValueExpectation.valueInSecondPlace')
+                    ->line($node->name->getStartLine())
+                    ->build(),
+            ] : [];
+        }
 
         if (!($allOf ? self::severalValues($arguments) : self::severalNames($arguments))) {
             return [];
@@ -139,6 +161,17 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
     private static function severalValues(array $arguments): bool
     {
         return count($arguments) > 1 || array_any($arguments, static fn(Arg $argument): bool => $argument->unpack);
+    }
+
+    /**
+     * The value is the second argument by position, or `value:` by name; a spread argument can hold it.
+     *
+     * @param array<Arg> $arguments
+     */
+    private static function givesAValue(array $arguments): bool
+    {
+        return (isset($arguments[1]) && $arguments[1]->name === null)
+            || array_any($arguments, static fn(Arg $argument): bool => $argument->unpack || $argument->name?->toString() === 'value');
     }
 
     /**

@@ -47,7 +47,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidSwallowedBroadExceptionRule` | War-room §Explicit over implicit (#1); adjacent to ADR-0048 | `forbidSwallowedBroadException.swallowed` | v0.12.0 |
 | `ForbidPlaceholderBodyRule` | War-room §Explicit over implicit (#1) | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | v0.12.0 |
 | `ForbidMixedConfigInjectionRule` | ADR-0016 § Type Safety | `forbidMixedConfigInjection.untypedConfigParameter` | v0.14.0 |
-| `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` | v0.14.0 |
+| `ForbidNegatedMultiValueExpectationRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidNegatedMultiValueExpectation.severalValues` / `.valueInSecondPlace` | v0.14.0 |
 | `ForbidArrayFillableModelRule` | ADR-0019 | `forbidArrayFillableModel.massAssignmentDeclared` | v0.15.0 |
 | `ForbidPreviousExceptionChainRule` | NEN 7510 / AVG | `forbidPreviousExceptionChain.chained` | v0.15.0 |
 | `ForbidDeadCommandParametersRule` | War-room §Explicit over implicit (#1) | `forbidDeadCommandParameters.neverRegistered` | v0.15.0 |
