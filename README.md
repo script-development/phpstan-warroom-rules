@@ -660,9 +660,14 @@ The option judges inline comments only. `ignoreErrors` entries and baseline file
 
 ## Dead-code detection (opt-in)
 
-`dead-code.neon` runs [shipmonk/dead-code-detector](https://github.com/shipmonk-rnd/dead-code-detector) with its Laravel, Eloquent and Blade providers on, and adds three usage providers for what those miss:
+`dead-code.neon` runs [shipmonk/dead-code-detector](https://github.com/shipmonk-rnd/dead-code-detector) with its Laravel, Eloquent and Blade providers on, and adds usage providers for what those miss:
 
-- a policy method reached by a route's `->can('ability', $models)`. The policy is the one Laravel's `Gate` guesses from the first model: a class name, or a route parameter, read from the type of the action's parameter of that name;
+- a policy method reached by a route's `->can('ability', $models)`. The policy is the one Laravel's `Gate` guesses from the first model: a class name, or a route parameter, read from the type of the action's parameter of that name. When a method returns the ability, every method of that policy counts as used;
+- a controller method given to `Route::middleware(...)->get(...)` or another call on a `RouteRegistrar`, and `join()` of a class given to a broadcaster's `channel()`;
+- the public properties of an object that goes out as JSON, nested ones included: through `JsonResponse`, `response()->json()`, `json_encode()`, a `JsonSerializable`, or a controller's return value;
+- a member a Blade file under `resources/views` names, by its name alone, since a view's data has no types;
+- every case of a backed enum given as `Kind::class`, to a cast or a validation rule for instance;
+- a constructor, which the container calls, and the properties Laravel and Laravel Auditing read by name, such as `$tries`;
 - a public property of a `ShouldBroadcast` event without `broadcastWith()`, which Laravel broadcasts as the payload;
 - a model method marked `#[Scope]`.
 
@@ -680,6 +685,24 @@ includes:
 ```
 
 Run it over the config's `paths`: the detector judges a member by every use in the project, and with paths given on the command line it reported nothing. With `phpstan/extension-installer`, requiring the detector also loads its `rules.neon` into every other analysis.
+
+### A gate on new dead code
+
+`vendor/bin/dead-code-gate <base> <config> [<phpstan option>...]` fails a change that adds dead code and lets through what was there already. In a pull request's CI, on its merge commit checked out with `fetch-depth: 2`:
+
+```bash
+vendor/bin/dead-code-gate HEAD^1 dead-code-gate.neon --memory-limit=1G
+```
+
+The config includes the two files above and names the `paths`, without the app's `phpstan.neon`: any error that is not the detector's stops the gate. PHPStan runs on the head only. A finding fails the change when its class member did not exist at the merge base. A member that moved with its file, or whose class got another name, passes, and so does one that lost its last caller. A dead method of an interface is reported on the classes behind it.
+
+| Exit | Meaning |
+|---|---|
+| 0 | no new dead code |
+| 1 | new dead code, each with its place |
+| 2 | the check itself did not work: PHPStan stopped, the base is unknown, or the detector missed the dead method the gate plants for it |
+
+`@api <who uses it, and how>` in a member's docblock lets it through.
 
 ## Production dependencies
 

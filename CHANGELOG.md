@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `bin/dead-code-gate`, installed as `vendor/bin/dead-code-gate`: runs PHPStan with the dead-code detector on the head of a change and fails when it adds a dead class member. Dead code that was at the merge base passes, also when its file moves, its class gets another name or the change removes its last caller. Exit 1 is a finding, 2 a check that did not work. Measured on 2026-12-26 with the detector at 1.6.1 over merged pull requests, each at its own merge commit: emmie 74, none stopped; lokalekeuze 83, 1 stopped, a method without a caller. **Versioning:** 0.x minor; nothing changes for a consumer that doesn't call it.
+- `dead-code.neon` registers six more usage providers: objects that go out as JSON, controller methods routed through a `RouteRegistrar`, members a Blade file names, enums given as a class name, constructors, and properties read by name. A `->can()` whose ability a method returns counts for every method of the policy. Findings on 2026-12-26 at each consumer's `development` head, before and after: emmie 676 and 59 (tests, factories and Faker classes left out of the second number), lokalekeuze 619 and 101. **Versioning:** 0.x minor (fewer findings).
+
 ### Changed
 
 - `LogRuleTest` analyses `ReadsAuditLog.php`: on a log, a method outside the rule's lists (`refresh()`, `AuditLog::query()`) and a method name held in a variable, on an instance and statically, and expects nothing. Four of `LogRule`'s seven mutants that escaped the full run on `main` at `bf26e4f` now turn it red: the two name checks' `||` turned `&&`, and the `return []` after each removed. The other three swap `mb_stripos` / `mb_strtolower` for their byte forms, which can't change the result: the `'logs'` check is covered by `'Log'`; only an ASCII method name from the rule's lists reaches the lower-casing; and no character but `l`, `o` and `g` themselves case-folds to them, so `'Log'` matches the same names byte-wise (read from Unicode's case folding, not measured) (PWR-0017). **Versioning:** none.

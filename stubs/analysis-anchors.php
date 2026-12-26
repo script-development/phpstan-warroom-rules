@@ -97,3 +97,23 @@ namespace Illuminate\Console\Attributes;
 
 // `ForbidDeadCommandParametersRule` names it, as above.
 final class Signature {}
+
+namespace Illuminate\Routing;
+
+// `DeadCode\RouteActionUsageProvider` names it; `illuminate/routing` is not a dependency either.
+class RouteRegistrar {}
+
+namespace Illuminate\Broadcasting\Broadcasters;
+
+// `DeadCode\RouteActionUsageProvider` names it, as above.
+abstract class Broadcaster {}
+
+namespace Symfony\Component\HttpFoundation;
+
+// `DeadCode\JsonPayloadUsageProvider` names it; `symfony/http-foundation` is not a dependency either.
+class JsonResponse {}
+
+namespace OwenIt\Auditing\Contracts;
+
+// `DeadCode\ConventionPropertyUsageProvider` names it; `owen-it/laravel-auditing` is not a dependency either.
+interface Auditable {}

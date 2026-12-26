@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types = 1);
+
+namespace ScriptDevelopment\PhpstanWarroomRules\Tests\DeadCode\Gate;
+
+use const JSON_THROW_ON_ERROR;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\Broken;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\NewDeadCode;
+
+use function dirname;
+
+/**
+ * Hands the gate PHPStan reports written here, so each says exactly which member is dead.
+ */
+final class NewDeadCodeTest extends TestCase
+{
+    private const string OLD = <<<'PHP'
+        <?php
+        namespace App;
+        final class Old
+        {
+            public const string LIMIT = 'x', OTHER = 'y';
+            private int $count = 1, $size = 2;
+            public function __construct(int $plain, private string $promoted) {}
+            public function run(): void {}
+        }
+        enum Kind { case One; }
+        PHP;
+
+    private string $repository;
+
+    private string $before;
+
+    protected function setUp(): void
+    {
+        $this->before = (string) getcwd();
+        $this->repository = (string) realpath(sys_get_temp_dir()) . '/new-dead-code-test-' . bin2hex(random_bytes(6));
+        mkdir($this->repository);
+        chdir($this->repository);
+        exec('git init -q . && git config user.name t && git config user.email t@example.com');
+        $this->write('app/Old.php', self::OLD);
+        $this->write('app/Untouched.php', '<?php namespace App; final class Untouched { public function idle(): void {} }');
+        $this->write('notes.txt', 'plain');
+        $this->commit();
+    }
+
+    protected function tearDown(): void
+    {
+        chdir($this->before);
+        exec('rm -rf ' . escapeshellarg($this->repository));
+    }
+
+    public function testOnlyMembersThatDidNotExistAreNew(): void
+    {
+        $this->write('app/Old.php', self::OLD . "\n// touched");
+        $this->write('app/Fresh.php', '<?php namespace App; final class Fresh {}');
+        $this->write('notes.txt', 'changed');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Old.php' => [
+                'Unused App\Old::LIMIT', 'Unused App\Old::OTHER', 'Unused App\Old::run',
+                'Property App\Old::$count is never read', 'Property App\Old::$size is never read',
+                'Property App\Old::$promoted is never read', 'Unused App\Kind::One',
+                'Unused App\Old::plain', 'Unused App\Old::added',
+            ],
+            'app/Fresh.php' => ['Unused App\Fresh::run'],
+            'app/Untouched.php' => ['Unused App\Untouched::idle', 'Unused App\Untouched::other'],
+        ]));
+
+        self::assertSame([
+            ['file' => 'app/Old.php', 'line' => 8, 'message' => 'Unused App\Old::plain'],
+            ['file' => 'app/Old.php', 'line' => 9, 'message' => 'Unused App\Old::added'],
+            ['file' => 'app/Fresh.php', 'line' => 1, 'message' => 'Unused App\Fresh::run'],
+        ], $added);
+    }
+
+    public function testAMovedFileAndARenamedClassKeepTheirOldMembers(): void
+    {
+        $this->write('app/Deep/Older.php', str_replace(['namespace App;', 'class Old'], ['namespace App\Deep;', 'class Older'], self::OLD));
+        unlink('app/Old.php');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Deep/Older.php' => ['Unused App\Deep\Older::run', 'Unused App\Deep\Older::added'],
+        ]));
+
+        self::assertSame(['Unused App\Deep\Older::added'], array_column($added, 'message'));
+    }
+
+    public function testAMemberThatMovedToANewFileKeepsPassingOnlyUnderItsClass(): void
+    {
+        unlink('app/Old.php');
+        $this->write('app/Two.php', '<?php namespace App\Two; final class Old {} final class Two {}');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Two.php' => ['Unused App\Two\Old::run', 'Unused App\Two\Two::run'],
+        ]));
+
+        self::assertSame(['Unused App\Two\Two::run'], array_column($added, 'message'));
+    }
+
+    public function testTheBaseIsWhereTheBranchLeftIt(): void
+    {
+        exec('git checkout -q -b topic && git checkout -q -');
+        $this->write('app/Elsewhere.php', '<?php namespace App; final class Elsewhere {}');
+        $this->commit();
+        exec('git branch -f base && git checkout -q topic');
+        $this->write('app/Fresh.php', '<?php namespace App; final class Fresh {}');
+        $this->commit();
+
+        $added = NewDeadCode::since('base')->in($this->report([
+            'app/Elsewhere.php' => ['Unused App\Elsewhere::run'],
+            'app/Fresh.php' => ['Unused App\Fresh::run'],
+        ]));
+
+        self::assertSame(['app/Fresh.php'], array_column($added, 'file'));
+    }
+
+    public function testAnInterfaceIsLeftOutAndATraitIsReadBehindItsUser(): void
+    {
+        $this->write('app/Shapes.php', '<?php namespace App; interface Shape {} final class Square {} trait Sides {}');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Shapes.php' => ['Unused App\Shape::area', 'Unused App\Square::area'],
+            'app/Shapes.php (in context of class App\Square)' => ['Unused App\Sides::count'],
+        ]));
+
+        self::assertSame([
+            ['file' => 'app/Shapes.php', 'line' => 2, 'message' => 'Unused App\Square::area'],
+            ['file' => 'app/Shapes.php', 'line' => 1, 'message' => 'Unused App\Sides::count'],
+        ], $added);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function reportsWithoutAVerdict(): iterable
+    {
+        yield 'no JSON' => ['Out of memory', 'PHPStan gave no report: Out of memory'];
+        yield 'no errors list' => ['{"files":{}}', 'PHPStan gave no report'];
+        yield 'no files' => ['{"errors":[]}', 'PHPStan gave no report'];
+        yield 'an internal error' => ['{"files":{},"errors":["Child process died"]}', 'PHPStan did not finish: Child process died'];
+        yield 'no control class' => ['{"files":{},"errors":[]}', 'did not report the control class'];
+        yield 'an error of another kind' => [
+            '{"files":{"/a.php":{"messages":[{"message":"Syntax error","line":3,"identifier":"phpstan.parse"}]}},"errors":[]}',
+            '/a.php:3 Syntax error',
+        ];
+        yield 'an error without an identifier' => ['{"files":{"/a.php":{"messages":[{"message":"Odd","line":1}]}},"errors":[]}', '/a.php:1 Odd'];
+        yield 'a finding on no member' => [
+            '{"files":{"/a.php":{"messages":[{"message":"Something else","line":1,"identifier":"shipmonk.deadMethod"}]}},"errors":[]}',
+            'No class member in "Something else"',
+        ];
+    }
+
+    #[DataProvider('reportsWithoutAVerdict')]
+    public function testAReportWithoutAVerdictIsBroken(string $report, string $message): void
+    {
+        $gate = NewDeadCode::since('HEAD');
+
+        $this->expectException(Broken::class);
+        $this->expectExceptionMessage($message);
+
+        $gate->in($report);
+    }
+
+    public function testABaseGitDoesNotKnowIsBroken(): void
+    {
+        $this->expectException(Broken::class);
+        $this->expectExceptionMessage("git merge-base 'nosuchref' HEAD failed (exit 128): fatal: Not a valid object name nosuchref");
+
+        NewDeadCode::since('nosuchref');
+    }
+
+    /**
+     * @param array<string, list<string>> $findings by path; the line is the finding's place in its list
+     */
+    private function report(array $findings): string
+    {
+        $files = ['/tmp/DeadCodeControl.php' => ['messages' => [
+            ['message' => 'Unused DeadCodeGate\DeadCodeControl::neverCalled', 'line' => 7, 'identifier' => 'shipmonk.deadMethod'],
+        ]]];
+
+        foreach ($findings as $path => $messages) {
+            foreach ($messages as $index => $message) {
+                $files["{$this->repository}/{$path}"]['messages'][] = ['message' => $message, 'line' => $index + 1, 'identifier' => 'shipmonk.deadMethod'];
+            }
+        }
+
+        return json_encode(['files' => $files, 'errors' => []], JSON_THROW_ON_ERROR);
+    }
+
+    private function commit(): void
+    {
+        exec('git add -A && git commit -qm change 2>&1', $output, $status);
+        self::assertSame(0, $status, implode("\n", $output));
+    }
+
+    private function write(string $file, string $content): void
+    {
+        if (!is_dir(dirname($file))) {
+            mkdir(dirname($file), recursive: true);
+        }
+
+        file_put_contents($file, $content);
+    }
+}

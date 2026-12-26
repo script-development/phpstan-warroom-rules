@@ -226,8 +226,14 @@ final class NewDeadCode
      */
     private static function git(string $arguments): array
     {
-        exec('git ' . $arguments, $output, $status);
+        exec("git {$arguments} 2>/dev/null", $output, $status);
 
-        return $status === 0 ? $output : throw new Broken("git {$arguments} failed (exit {$status}).");
+        if ($status !== 0) {
+            exec("git {$arguments} 2>&1", $said);
+
+            throw new Broken("git {$arguments} failed (exit {$status}): " . implode("\n", $said));
+        }
+
+        return $output;
     }
 }

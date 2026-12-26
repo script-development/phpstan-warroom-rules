@@ -21,6 +21,7 @@ namespace ShipMonk\PHPStan\DeadCode\Graph;
 
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
+use PHPStan\TrinaryLogic;
 use ShipMonk\PHPStan\DeadCode\Enum\AccessType;
 use ShipMonk\PHPStan\DeadCode\Provider\MemberUsageProvider;
 use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
@@ -35,6 +36,16 @@ final class ClassMethodUsage extends ClassMemberUsage
 final class ClassMethodRef
 {
     public function __construct(?string $className, ?string $methodName, bool $possibleDescendant) {}
+}
+
+final class ClassConstantUsage extends ClassMemberUsage
+{
+    public function __construct(UsageOrigin $origin, ClassConstantRef $fetch) {}
+}
+
+final class ClassConstantRef
+{
+    public function __construct(?string $className, ?string $constantName, bool $possibleDescendant, TrinaryLogic $isEnumCase) {}
 }
 
 final class ClassPropertyUsage extends ClassMemberUsage
