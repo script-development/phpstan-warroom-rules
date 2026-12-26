@@ -68,8 +68,11 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             ['Property App\Conventions\DeadCode\Address::$country is never read', 96],
             ['Unused App\Constructors\DeadCode\OnlyStatic::__construct', 99],
             ['Unused App\Conventions\DeadCode\Address::unprinted', 109],
-            ['Unused App\Constructors\DeadCode\Reader::never', 125, 'Thus App\Constructors\DeadCode\OnlyForTheDead::__construct is transitively unused'],
-            ['Unused App\Policies\DeadCode\TagRules::__construct', 158],
+            ['Property App\Http\DeadCode\InternalDto::$unread is never read', 127],
+            ['Unused App\Constructors\DeadCode\OnHelper::__construct', 128],
+            ['Unused App\Constructors\DeadCode\PassedAlong::__construct', 136],
+            ['Unused App\Constructors\DeadCode\IdleReader::authorize', 157, 'Thus App\Constructors\DeadCode\OnlyForTheDead::__construct is transitively unused'],
+            ['Unused App\Policies\DeadCode\TagRules::__construct', 291],
         ]);
     }
 

@@ -97,17 +97,35 @@ final class ParentResponse extends JsonResponse
     {
         parent::__construct(['data' => $dto]);
     }
+
+    public static function describe(KeptDto $dto): string
+    {
+        return $dto::class;
+    }
 }
 
 final class ReportController
 {
     /**
-     * @return array{report: ReturnedDto}
+     * @return array{report?: ReturnedDto}
      */
     public function returned(): array
     {
-        return ['report' => new ReturnedDto('a')];
+        return $this->kept()->read === '' ? [] : ['report' => new ReturnedDto('a')];
     }
+
+    private function kept(): InternalDto
+    {
+        return new InternalDto('a', 'b');
+    }
+}
+
+final readonly class InternalDto
+{
+    public function __construct(
+        public string $read,
+        public string $unread,
+    ) {}
 }
 
 final class ReportReader
@@ -115,6 +133,27 @@ final class ReportReader
     public function read(): KeptDto
     {
         return new KeptDto('a');
+    }
+
+    public function json(KeptDto $dto): void
+    {
+        var_dump($dto);
+    }
+}
+
+class Note
+{
+    public function __construct(KeptDto $dto)
+    {
+        var_dump($dto);
+    }
+}
+
+final class LongNote extends Note
+{
+    public function __construct(KeptDto $dto)
+    {
+        parent::__construct($dto);
     }
 }
 
@@ -128,5 +167,8 @@ function respond(ResponseFactory $responses): void
     $responses->json(['data' => new FactoryDto('a')]);
     json_encode([new EncodedDto('a')]);
     (new ReportController)->returned();
-    (new ReportReader)->read();
+    (new ReportReader)->json((new ReportReader)->read());
+    ParentResponse::describe((new ReportReader)->read());
+    new LongNote((new ReportReader)->read());
+    $responses->make((new ReportReader)->read());
 }

@@ -686,10 +686,10 @@ The option judges inline comments only. `ignoreErrors` entries and baseline file
 
 - a policy method reached by a route's `->can('ability', $models)`. The policy is the one Laravel's `Gate` guesses from the first model: a class name, or a route parameter, read from the type of the action's parameter of that name. When a method returns the ability, every method of that policy counts as used;
 - a controller method given to `Route::middleware(...)->get(...)` or another call on a `RouteRegistrar`, and `join()` of a class given to a broadcaster's `channel()`;
-- the public properties of an object that goes out as JSON, nested ones included: through `JsonResponse`, `response()->json()`, `json_encode()`, a `JsonSerializable`, or a controller's return value;
+- the public properties of an object that goes out as JSON, nested ones included: through `JsonResponse`, `response()->json()`, `json_encode()`, a `JsonSerializable`, or what a controller's public method returns;
 - a member a Blade file under `resources/views` names, by its name alone, since a view's data has no types;
 - every case of a backed enum given as `Kind::class`, to a cast or a validation rule for instance;
-- the constructor of a class the container makes: one that is a parameter's type, whose `Service::class` goes into a call, an attribute or a list, a policy and a seeder;
+- the constructor of a class the container makes: the type of a parameter that Laravel fills in, one whose `Service::class` goes into a call, an attribute or a list, a policy and a seeder. Laravel fills in the parameters of a closure, a controller's public method and any method named `__construct`, `__invoke`, `after`, `authorize`, `boot`, `handle`, `rules` or `run`;
 - the properties Laravel and Laravel Auditing read by name, such as `$tries`;
 - a public property of a `ShouldBroadcast` event without `broadcastWith()`, which Laravel broadcasts as the payload;
 - a model method marked `#[Scope]`.

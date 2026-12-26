@@ -19,6 +19,7 @@ use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassMethodNode;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\MethodReflection;
 use ShipMonk\PHPStan\DeadCode\Graph\ClassMethodRef;
 use ShipMonk\PHPStan\DeadCode\Graph\ClassMethodUsage;
 use ShipMonk\PHPStan\DeadCode\Graph\UsageOrigin;
@@ -27,15 +28,20 @@ use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
 
 use function array_map;
 use function array_values;
+use function in_array;
 use function preg_match;
+use function str_ends_with;
 
 /**
- * Laravel's container calls the constructor of a class that is a parameter's
- * type, or whose `Service::class` goes into a call, an attribute or a list. A
- * policy and a seeder it finds by name.
+ * Laravel's container calls the constructor of a class that is the type of a
+ * parameter it fills in, or whose `Service::class` goes into a call, an
+ * attribute or a list. A policy and a seeder it finds by name.
  */
 final class ConstructorUsageProvider implements MemberUsageProvider
 {
+    /** Beside a controller's: a command, job, listener or middleware, a provider, a seeder and a form request. */
+    private const array FILLED_IN = ['__construct', '__invoke', 'after', 'authorize', 'boot', 'handle', 'rules', 'run'];
+
     public function getUsages(Node $node, Scope $scope): array
     {
         $usages = array_map(
@@ -62,12 +68,21 @@ final class ConstructorUsageProvider implements MemberUsageProvider
     }
 
     /**
+     * Whether Laravel fills in this method's parameters from the container.
+     */
+    private static function isFilledIn(MethodReflection $method): bool
+    {
+        return in_array($method->getName(), self::FILLED_IN, true)
+            || ($method->isPublic() && str_ends_with($method->getDeclaringClass()->getName(), 'Controller'));
+    }
+
+    /**
      * @return list<Name>
      */
     private static function classesBuiltBy(Node $node): array
     {
         if ($node instanceof InClassMethodNode) { // @phpstan-ignore phpstanApi.instanceofAssumption
-            return self::typesOf($node->getOriginalNode()->params);
+            return self::isFilledIn($node->getMethodReflection()) ? self::typesOf($node->getOriginalNode()->params) : [];
         }
 
         if ($node instanceof Closure || $node instanceof ArrowFunction) {

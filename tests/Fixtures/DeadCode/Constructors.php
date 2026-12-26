@@ -115,16 +115,142 @@ final class ReportSeeder extends Seeder
     }
 }
 
+final class OnAction
+{
+    public function __construct()
+    {
+        echo 'action';
+    }
+}
+
+final class OnHelper
+{
+    public function __construct()
+    {
+        echo 'helper';
+    }
+}
+
+final class PassedAlong
+{
+    public function __construct()
+    {
+        echo 'passed';
+    }
+}
+
 final class Reader
 {
-    public function read(Typed $typed, ?Nullable $nullable): void
+    public function handle(Typed $typed, ?Nullable $nullable): void
     {
         var_dump($typed, $nullable);
     }
 
-    public function never(OnlyForTheDead $dead): void
+    public function show(PassedAlong $passed): void
+    {
+        var_dump($passed);
+    }
+}
+
+final class IdleReader
+{
+    public function authorize(OnlyForTheDead $dead): void
     {
         var_dump($dead);
+    }
+}
+
+final class ReaderController
+{
+    public function show(OnAction $action): void
+    {
+        $this->help($action);
+    }
+
+    private function help(OnAction|OnHelper $helper): void
+    {
+        var_dump($helper);
+    }
+}
+
+final class InInvoke
+{
+    public function __construct()
+    {
+        echo 'InInvoke';
+    }
+}
+
+final class InAfter
+{
+    public function __construct()
+    {
+        echo 'InAfter';
+    }
+}
+
+final class InBoot
+{
+    public function __construct()
+    {
+        echo 'InBoot';
+    }
+}
+
+final class InRules
+{
+    public function __construct()
+    {
+        echo 'InRules';
+    }
+}
+
+final class InRun
+{
+    public function __construct()
+    {
+        echo 'InRun';
+    }
+}
+
+final class InConstructor
+{
+    public function __construct()
+    {
+        echo 'constructor';
+    }
+}
+
+final class FilledIn
+{
+    public function __construct(InConstructor $one)
+    {
+        var_dump($one);
+    }
+
+    public function __invoke(InInvoke $one): void
+    {
+        var_dump($one);
+    }
+
+    public function after(InAfter $one): void
+    {
+        var_dump($one);
+    }
+
+    public function boot(InBoot $one): void
+    {
+        var_dump($one);
+    }
+
+    public function rules(InRules $one): void
+    {
+        var_dump($one);
+    }
+
+    public function run(InRun $one): void
+    {
+        var_dump($one);
     }
 }
 
@@ -136,7 +262,14 @@ function named(): string
 #[\Deprecated(InAttribute::class)]
 function start(): void
 {
-    (new Reader)->read(...app()->make(Handed::class));
+    (new Reader)->handle(...app()->make(Handed::class));
+    (new Reader)->show(...app());
+    (new FilledIn(...app()))->__invoke(...app());
+    (new FilledIn(...app()))->after(...app());
+    (new FilledIn(...app()))->boot(...app());
+    (new FilledIn(...app()))->rules(...app());
+    (new FilledIn(...app()))->run(...app());
+    (new ReaderController)->show(...app());
     var_dump(trim(...), [Listed::class], named() === Compared::class);
     echo OnlyStatic::name();
     array_map(static function(InClosure $one): void { var_dump($one); }, []);

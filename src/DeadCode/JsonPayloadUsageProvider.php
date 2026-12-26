@@ -17,6 +17,7 @@ use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Return_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
@@ -57,7 +58,7 @@ final class JsonPayloadUsageProvider implements MemberUsageProvider
     private function payload(Node $node, Scope $scope): ?Type
     {
         if ($node instanceof Return_) {
-            return $node->expr !== null && $this->inControllerMethod($scope) ? $scope->getType($node->expr) : null;
+            return $node->expr !== null && $this->inControllerAction($scope) ? $scope->getType($node->expr) : null;
         }
 
         if (!$node instanceof New_ && !$node instanceof StaticCall && !$node instanceof MethodCall && !$node instanceof FuncCall) {
@@ -74,12 +75,15 @@ final class JsonPayloadUsageProvider implements MemberUsageProvider
     }
 
     /**
-     * What a controller returns that is no response, Laravel sends as JSON.
+     * What a controller's action returns that is no response, Laravel sends as JSON.
      */
-    private function inControllerMethod(Scope $scope): bool
+    private function inControllerAction(Scope $scope): bool
     {
+        $function = $scope->getFunction();
+
         return !$scope->isInAnonymousFunction()
-            && $scope->getFunction() !== null
+            && $function instanceof MethodReflection
+            && $function->isPublic()
             && str_ends_with($scope->getClassReflection()?->getName() ?? '', 'Controller');
     }
 
