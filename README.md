@@ -614,7 +614,7 @@ The fix is one line, `Http::fake();`, after the patterned fakes and before the c
 
 Every `Http::fake()`, plain or patterned, also empties what was recorded so far. One that runs after the code under test hides the request it should catch, so the assertion can never fail. The rule reports that only where the fake is the statement right before the assertion. In every other case it cannot see where the code under test stands, so a fake placed too late passes: read that when you add the line.
 
-The rule reads one file. A fake in a helper, a trait, a parent class or `Pest.php` is not seen, and one in a function inside the test does not count, because nothing shows that it runs, so a test that leans on one repeats the line. A fake under a condition counts, though it may not run. An assertion in a helper or an `afterEach()` is not judged: the rule cannot tell which test it runs in. `Mail::assertNothingSent()` and `Notification::assertNothingSent()` never match, and neither does an injected `Illuminate\Http\Client\Factory`.
+The rule reads one file. A fake in a helper, a trait, a parent class or `Pest.php` is not seen, and one in a function inside the test, a branch or a loop does not count unless the assertion stands in there too, because nothing shows that it runs. A test that leans on such a fake repeats the line. An assertion in a helper or an `afterEach()` is not judged: the rule cannot tell which test it runs in. `Mail::assertNothingSent()` and `Notification::assertNothingSent()` never match, and neither does an injected `Illuminate\Http\Client\Factory`.
 
 The rule needs PHPStan to analyse the tests, as `ForbidNegatedMultiValueExpectationRule` does; a second analysis over `tests/` must list this rule too.
 

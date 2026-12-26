@@ -87,11 +87,27 @@ it('only defines a pattern after its plain fake', function(): void {
     Http::assertNothingSent();
 });
 
-it('fakes under a condition', function(bool $fakes): void {
-    if ($fakes) {
+it('fakes and asserts in one branch or loop', function(bool $sends): void {
+    if ($sends) {
+        mb_strtolower('another case');
+    } else {
         Http::fake();
+        mb_strtolower('the code under test');
+        Http::assertNothingSent();
     }
 
-    mb_strtolower('the code under test');
-    Http::assertNothingSent();
+    foreach ([1, 2] as $case) {
+        Http::fake();
+        mb_strtolower('the code under test');
+        Http::assertNothingSent();
+    }
+});
+
+it('fakes in a block that always runs', function(): void {
+    try {
+        Http::fake();
+        mb_strtolower('the code under test');
+    } finally {
+        Http::assertNothingSent();
+    }
 });

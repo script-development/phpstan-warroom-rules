@@ -8,18 +8,29 @@ use Illuminate\Support\Facades\Http;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\MatchArm;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
+use PhpParser\Node\Stmt\Case_;
+use PhpParser\Node\Stmt\Catch_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Else_;
+use PhpParser\Node\Stmt\ElseIf_;
 use PhpParser\Node\Stmt\Expression;
+use PhpParser\Node\Stmt\For_;
+use PhpParser\Node\Stmt\Foreach_;
+use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\While_;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
@@ -58,10 +69,11 @@ use function str_starts_with;
  * or a PHPUnit test method. The fakes that count are those in the test before
  * the assertion, and those in the `beforeEach()` of the file or of a `describe()`
  * around the test, or in its class's own `setUp()`. A fake in a helper, a trait,
- * a parent class or `Pest.php` is not seen, and one in a function inside the test
- * does not count, because nothing shows that it runs: such a test repeats the
- * line. A fake under a condition does count. An assertion in a helper or an
- * `afterEach()` is not judged, because the rule cannot tell which test it runs in. `'*'` as a key makes a fake a plain one.
+ * a parent class or `Pest.php` is not seen. One in a function inside the test, a
+ * branch or a loop does not count, because nothing shows that it runs, unless the
+ * assertion stands in there too. Such a test repeats the line. An assertion in a
+ * helper or an `afterEach()` is not judged, because the rule cannot tell which
+ * test it runs in. `'*'` as a key makes a fake a plain one.
  *
  * Doctrine source: war-room §The Claim Gate — Choose the assertion that can fail.
  *
@@ -230,22 +242,45 @@ final class ForbidBlindAssertNothingSentRule implements Rule
     }
 
     /**
-     * The fakes in a test, a hook or a `setUp()`. One inside a further function is left out,
-     * because nothing shows that it runs, unless the assertion stands in that function too.
+     * The fakes in a test, a hook or a `setUp()`, without those that may not run: one inside a
+     * further function, a branch or a loop counts only where the assertion stands in there too.
      *
      * @return list<StaticCall>
      */
     private static function fakesRunIn(Node $function, Node $assertion): array
     {
-        $inner = array_filter(
-            new NodeFinder()->findInstanceOf([$function], FunctionLike::class),
-            static fn(FunctionLike $candidate): bool => $candidate !== $function && !self::contains($candidate, $assertion),
+        $skippable = array_filter(
+            self::partsThatMayNotRun($function),
+            static fn(array $part): bool => !array_any($part, static fn(Node $node): bool => self::contains($node, $assertion)),
         );
 
         return array_values(array_filter(
             self::httpCalls([$function], self::FAKE_METHOD),
-            static fn(StaticCall $fake): bool => !array_any($inner, static fn(FunctionLike $candidate): bool => self::contains($candidate, $fake)),
+            static fn(StaticCall $fake): bool => !array_any(
+                $skippable,
+                static fn(array $part): bool => array_any($part, static fn(Node $node): bool => self::contains($node, $fake)),
+            ),
         ));
+    }
+
+    /**
+     * @return list<array<Node>>
+     */
+    private static function partsThatMayNotRun(Node $function): array
+    {
+        $parts = [];
+
+        foreach (new NodeFinder()->findInstanceOf([$function], Node::class) as $node) {
+            if ($node instanceof If_ || $node instanceof ElseIf_ || $node instanceof Else_ || $node instanceof Case_ || $node instanceof Catch_
+                || $node instanceof Foreach_ || $node instanceof For_ || $node instanceof While_) {
+                $parts[] = $node->stmts;
+            } elseif ($node instanceof Ternary || $node instanceof MatchArm || $node instanceof BinaryOp
+                || ($node instanceof FunctionLike && $node !== $function)) {
+                $parts[] = [$node];
+            }
+        }
+
+        return $parts;
     }
 
     /**

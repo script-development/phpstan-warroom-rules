@@ -75,6 +75,25 @@ final class ForbidBlindAssertNothingSentRuleTest extends RuleTestCase
         ]);
     }
 
+    public function testLeavesAFakeOutThatMayNotRun(): void
+    {
+        $this->analyse([self::FIXTURES . 'FakeThatMayNotRun.php'], [
+            [self::NO_PLAIN_FAKE, 16],
+            [self::NO_PLAIN_FAKE, 27],
+            [self::NO_PLAIN_FAKE, 38],
+            [self::NO_PLAIN_FAKE, 48],
+            [self::NO_PLAIN_FAKE, 59],
+            [self::NO_PLAIN_FAKE, 68],
+            [self::NO_PLAIN_FAKE, 77],
+            [self::NO_PLAIN_FAKE, 86],
+            [self::NO_PLAIN_FAKE, 93],
+            [self::NO_PLAIN_FAKE, 103],
+            [self::NO_PLAIN_FAKE, 110],
+            [self::NO_PLAIN_FAKE, 117],
+            [self::NO_PLAIN_FAKE, 125],
+        ]);
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidBlindAssertNothingSentRule;
