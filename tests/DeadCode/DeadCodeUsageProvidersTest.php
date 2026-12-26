@@ -42,6 +42,7 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             self::FIXTURES . 'ScopeOutsideModel.php',
             self::FIXTURES . 'Payloads.php',
             self::FIXTURES . 'Conventions.php',
+            self::FIXTURES . 'Constructors.php',
         ], [
             ['Unused App\Support\DeadCode\ScopeOutsideModel::published', 12],
             ['Property App\Events\DeadCode\ArticlePublished::$secret is never read', 13],
@@ -55,14 +56,18 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 49],
             ['Property App\Events\DeadCode\ArticleViewed::$articleId is never read', 52],
             ['Unused App\Conventions\DeadCode\Wrapper::stream_open', 57],
+            ['Unused App\Constructors\DeadCode\Nobody::__construct', 64],
             ['Property App\Conventions\DeadCode\PlainThing::$tries is never read', 65],
             ['Property App\Http\DeadCode\KeptDto::$neverSent is never read', 74],
             ['Unused App\Conventions\DeadCode\PlanChannel::leave', 75],
+            ['Unused App\Constructors\DeadCode\OnlyStatic::__construct', 80],
             ['Property App\Http\DeadCode\Envelope::$leftOut is never read', 82],
             ['Unused App\Conventions\DeadCode\PlanController::hidden', 85],
             ['Unused App\Conventions\DeadCode\Address::FAX', 92],
             ['Property App\Conventions\DeadCode\Address::$country is never read', 96],
+            ['Unused App\Constructors\DeadCode\Reader::never', 106, 'Thus App\Constructors\DeadCode\OnlyForTheDead::__construct is transitively unused'],
             ['Unused App\Conventions\DeadCode\Address::unprinted', 109],
+            ['Unused App\Policies\DeadCode\TagRules::__construct', 130],
         ]);
     }
 

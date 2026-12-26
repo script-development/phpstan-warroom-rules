@@ -687,7 +687,8 @@ The option judges inline comments only. `ignoreErrors` entries and baseline file
 - the public properties of an object that goes out as JSON, nested ones included: through `JsonResponse`, `response()->json()`, `json_encode()`, a `JsonSerializable`, or a controller's return value;
 - a member a Blade file under `resources/views` names, by its name alone, since a view's data has no types;
 - every case of a backed enum given as `Kind::class`, to a cast or a validation rule for instance;
-- a constructor, which the container calls, and the properties Laravel and Laravel Auditing read by name, such as `$tries`;
+- the constructor of a class the container makes: one that is a parameter's type or is given as `Service::class`, a policy and a seeder. `Event::dispatch()` counts for the event's own;
+- the properties Laravel and Laravel Auditing read by name, such as `$tries`;
 - a public property of a `ShouldBroadcast` event without `broadcastWith()`, which Laravel broadcasts as the payload;
 - a model method marked `#[Scope]`.
 
