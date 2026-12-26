@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-26
+
+**Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.16`. One new rule, `ForbidBlindAssertNothingSentRule`, and a wider `ForbidNegatedMultiValueExpectationRule`; both report in tests only, so a consumer whose PHPStan leaves `tests/` out sees nothing new until it analyses them. `vendor/bin/dead-code-gate` is new and runs only where a consumer calls it, and the opt-in `dead-code.neon` reports less. Summed from the entries below, measured on 2026-12-26 at each consumer's `development` head with `tests/` analysed: lokalekeuze 37 new errors, emmie 24, medialab 7, entreezuil 6, kendo 1.
+
 ### Added
 
 - `bin/dead-code-gate`, installed as `vendor/bin/dead-code-gate`: runs PHPStan with the dead-code detector on the head of a change and fails when it adds a dead class member. Dead code that was at the merge base passes, also when its file moves, its class gets another name or the change removes its last caller. Exit 1 is a finding, 2 a check that did not work. Measured on 2026-12-26 with the detector at 1.6.1 over merged pull requests, each at its own merge commit: emmie 74, none stopped; lokalekeuze 83, 1 stopped, a method without a caller. **Versioning:** 0.x minor; nothing changes for a consumer that doesn't call it.
@@ -23,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tests/Bin/MutationScopeTest.php` drives `bin/mutation-scope.php` against a throwaway git repository: a changed rule, type extension or collector; a test, with and without a package import; a fixture, inside and outside `App\`, named by a type test, named by no test, or in a directory that only shares a named one's prefix; documentation; configuration; a deletion; a mix of scoped and unmappable paths; and the three refusals (no base, a base git cannot read, an empty diff). STDOUT and STDERR are compared whole. Each of 17 hand-written mutants of the script turns it red (PWR-0016). **Versioning:** none.
 - `ConnectionTransactionReturnTypeExtensionTest` analyses its fixture in the test body, not in a data provider. PHPUnit runs a provider before it collects coverage, so the extension's lines 42-60 showed 0 hits and Infection reported 4 of its 6 mutants as escaped, `getName() === 'transaction'` turned `!==` among them, though applying it by hand fails the test. Scoped to the extension, Infection now kills all 6 (100 %, from 33.33 % on `main` at `bf26e4f`), and coverage reads every line from 42 to 60 as hit but one. Two fixture cases reach the extension's early `return null` exits: a `transaction()` with no argument and one with an `int`, each left at the declared `mixed`. The third exit, a callable type with no parameters acceptor, is reached by no type tried (`callable`, `callable(): int`, `callable-string`, `object`). Its `ReturnRemoval` mutant appears only under `--with-uncovered`, and stays alive. Each assertion's failure message still names its fixture line (PWR-0015). **Versioning:** none.
 - `ReportIgnoresWithoutCommentsTest` pins a mixed directive, `@phpstan-ignore a (reason), b`: the bare `b` is reported as `ignore.noComment`, and PHPStan then drops the whole directive, so both `a`'s and `b`'s errors come back. Read in PHPStan 2.4.0's `FileAnalyser`, which unsets the line's ignore at the first identifier without a comment. Turning `reportIgnoresWithoutComments` off in `extension.neon` turns the test red (PWR-0034). **Versioning:** none.
+- Package lock: `nesbot/carbon` 3.16.1 → 3.17.0, for GHSA-5cvh-686p-h46c and GHSA-3hfg-7jjg-93f8. `composer.json`'s requirements are unchanged, so consumers resolve as before. **Versioning:** none.
 
 ## [0.15.0] — 2026-12-24
 
@@ -439,7 +444,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Test coverage is smoke-level for v0.1.0; full matrix for `EnforceActionTransactionsRule` (non-DB property exclusions, nested closure transaction detection, full 18-method write list) lands in a follow-up.
 - Action namespace assumption: rules that scope to Actions match `App\Actions\*`. Lift to a parameter when a non-conforming territory onboards.
 
-[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/script-development/phpstan-warroom-rules/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.16.0
 [0.15.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.15.0
 [0.14.0]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.14.0
 [0.13.1]: https://github.com/script-development/phpstan-warroom-rules/releases/tag/v0.13.1
