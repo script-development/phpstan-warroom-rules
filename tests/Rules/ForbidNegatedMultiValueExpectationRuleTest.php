@@ -62,6 +62,8 @@ final class ForbidNegatedMultiValueExpectationRuleTest extends RuleTestCase
                 [self::secondPlace('toHaveKey', 'key'), 18],
                 [self::secondPlace('toHaveKey', 'key'), 19],
                 [self::secondPlace('toHaveKey', 'key'), 23],
+                [self::secondPlace('toHaveKey', 'key'), 24],
+                [self::secondPlace('toHaveProperty', 'property'), 25],
             ],
         );
     }
@@ -74,7 +76,7 @@ final class ForbidNegatedMultiValueExpectationRuleTest extends RuleTestCase
     private static function secondPlace(string $written, string $what): string
     {
         return sprintf(
-            'A negated %1$s() with a second argument passes while the %2$s is there: Pest reads that argument as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
+            'A negated %1$s() with a second or a spread argument can pass while the %2$s is there: Pest reads the second as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
             $written,
             $what,
         );

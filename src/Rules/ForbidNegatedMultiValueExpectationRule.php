@@ -36,8 +36,8 @@ use function sprintf;
  * `toHaveKey()` and `toHaveProperty()` read their second argument as the value the
  * key or property holds, so `->not->toHaveKey($key, 'explanation')` passes while
  * the key is there. A second argument is reported whatever it is, one meant as a
- * value included; the message says how to write either. A `message:` by name
- * passes, and so does a call whose only argument is spread, which can be the key alone.
+ * value included, and so is a spread one, which can hold it; the message says how
+ * to write either. A `message:` by name passes.
  *
  * The receiver is matched by type: Pest declares `$not` as `OppositeExpectation`
  * on `Pest\Expectation`, and `EachExpectation` mixes that declaration in, so
@@ -91,7 +91,7 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
         if ($valueSecond) {
             return self::givesAValue($arguments) ? [
                 RuleErrorBuilder::message(sprintf(
-                    'A negated %1$s() with a second argument passes while the %2$s is there: Pest reads that argument as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
+                    'A negated %1$s() with a second or a spread argument can pass while the %2$s is there: Pest reads the second as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
                     $node->name->toString(),
                     $method === 'tohavekey' ? 'key' : 'property',
                 ))
@@ -164,14 +164,14 @@ final class ForbidNegatedMultiValueExpectationRule implements Rule
     }
 
     /**
-     * The value is the second argument by position, or `value:` by name.
+     * The value is the second argument by position, or `value:` by name; a spread argument can hold it.
      *
      * @param array<Arg> $arguments
      */
     private static function givesAValue(array $arguments): bool
     {
         return (isset($arguments[1]) && $arguments[1]->name === null)
-            || array_any($arguments, static fn(Arg $argument): bool => $argument->name?->toString() === 'value');
+            || array_any($arguments, static fn(Arg $argument): bool => $argument->unpack || $argument->name?->toString() === 'value');
     }
 
     /**

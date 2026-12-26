@@ -21,15 +21,16 @@ function valueInSecondPlace(Expectation $expectation, array $arguments): void
         'the IBAN is never on the note',
     );
     $expectation->each->not->toHaveKey('iban', 'the IBAN is never on the note');
+    $expectation->not->toHaveKey(...$arguments);
+    $expectation->not->toHaveProperty(...['status', 1]);
 }
 
-function noValueInSecondPlace(Expectation $expectation, array $arguments, Collection $collection): void
+function noValueInSecondPlace(Expectation $expectation, Collection $collection): void
 {
     $expectation->not->toHaveKey('iban');
     $expectation->not->toHaveProperty('iban');
     $expectation->not->toHaveKey('iban', message: 'the IBAN is never on the note');
     $expectation->not->toHaveProperty('iban', message: 'the IBAN is never on the note');
-    $expectation->not->toHaveKey(...$arguments);
     $expectation->toHaveKey('status', 1);
     $expectation->toHaveProperty('status', 1);
     $collection->not->toHaveKey('iban', 'another class');
