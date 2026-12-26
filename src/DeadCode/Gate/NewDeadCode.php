@@ -4,9 +4,8 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate;
 
-use const ARRAY_FILTER_USE_BOTH;
-
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -20,7 +19,7 @@ use PhpParser\ParserFactory;
 
 use function array_any;
 use function array_diff_key;
-use function array_filter;
+use function array_fill_keys;
 use function array_key_exists;
 use function array_map;
 use function array_slice;
@@ -37,6 +36,7 @@ use function json_decode;
 use function mb_strlen;
 use function mb_substr;
 use function preg_match;
+use function preg_replace;
 use function str_ends_with;
 use function str_replace;
 use function str_starts_with;
@@ -65,15 +65,15 @@ final class NewDeadCode
     private const string CONTROL = 'DeadCodeGate\DeadCodeControl::neverCalled';
 
     /**
-     * @param array<string, string|null>                                       $changed changed file => the file it was at the base
-     * @param array<string, array{file: string, members: array<string, true>}> $before  the classes of every changed file as it was
-     * @param array<string, array{file: string, members: array<string, true>}> $gone    those the change left under no file
+     * @param array<string, string|null>                                         $changed changed file => the file it was at the base
+     * @param array<string, array{file: string, members: array<string, string>}> $before  the classes of every changed file as it was
+     * @param array<string, array{file: string, members: array<string, string>}> $after   and as it is
      */
     private function __construct(
         private string $root,
         private array $changed,
         private array $before,
-        private array $gone,
+        private array $after,
     ) {}
 
     public static function since(string $base): self
@@ -97,7 +97,7 @@ final class NewDeadCode
             }
         }
 
-        return new self($root, $changed, $before, array_diff_key($before, $after));
+        return new self($root, $changed, $before, $after);
     }
 
     /**
@@ -157,23 +157,27 @@ final class NewDeadCode
             return false;
         }
 
-        $before = isset($this->before[$class]) ? [$this->before[$class]] : $this->movedOrRenamed($file, $class);
+        if (isset($this->before[$class])) {
+            return !isset($this->before[$class]['members'][$member]);
+        }
 
-        return !array_any($before, static fn(array $was): bool => isset($was['members'][$member]));
+        return !array_any(
+            array_diff_key($this->before, $this->after),
+            fn(array $was, string $name): bool => isset($was['members'][$member]) && $this->tookOver($file, $class, $member, $name),
+        );
     }
 
     /**
-     * What a class without a namesake at the base can have been there: a class that is gone, with its short name or in its file.
-     *
-     * @return array<string, array{file: string, members: array<string, true>}>
+     * A class that is gone lives on under its own name in its own file. With only one of the two, it can be another class: then the code decides.
      */
-    private function movedOrRenamed(string $file, string $class): array
+    private function tookOver(string $file, string $class, string $member, string $gone): bool
     {
-        return array_filter(
-            $this->gone,
-            fn(array $was, string $name): bool => $was['file'] === $this->changed[$file] || self::short($name) === self::short($class),
-            ARRAY_FILTER_USE_BOTH,
-        );
+        $sameFile = $this->before[$gone]['file'] === $this->changed[$file];
+        $sameName = self::short($gone) === self::short($class);
+        $renamed = preg_replace('/\b' . self::short($gone) . '\b/', self::short($class), $this->before[$gone]['members'][$member]);
+
+        return ($sameFile && $sameName)
+            || (($sameFile || $sameName) && $renamed === ($this->after[$class]['members'][$member] ?? null));
     }
 
     private static function short(string $class): string
@@ -206,7 +210,7 @@ final class NewDeadCode
     }
 
     /**
-     * @return array<string, array{file: string, members: array<string, true>}> by class
+     * @return array<string, array{file: string, members: array<string, string>}> by class, each member with its code
      */
     private static function membersIn(string $commit, string $file): array
     {
@@ -215,21 +219,22 @@ final class NewDeadCode
         }
 
         $classes = [];
+        $source = implode("\n", self::git('show ' . escapeshellarg("{$commit}:{$file}")));
 
-        foreach (self::classesOf(implode("\n", self::git('show ' . escapeshellarg("{$commit}:{$file}")))) as $class) {
+        foreach (self::classesOf($source) as $class) {
             $members = [];
 
             foreach ($class->stmts as $statement) {
                 $names = match (true) {
-                    $statement instanceof ClassMethod => [$statement->name, ...self::promoted($statement)],
-                    $statement instanceof Property => array_map(static fn($property) => $property->name, $statement->props),
-                    $statement instanceof ClassConst => array_map(static fn($constant) => $constant->name, $statement->consts),
-                    $statement instanceof EnumCase => [$statement->name],
+                    $statement instanceof ClassMethod => [$statement->name->toString() => $statement, ...self::promoted($statement)],
+                    $statement instanceof Property => array_fill_keys(array_map(static fn($property) => $property->name->toString(), $statement->props), $statement),
+                    $statement instanceof ClassConst => array_fill_keys(array_map(static fn($constant) => $constant->name->toString(), $statement->consts), $statement),
+                    $statement instanceof EnumCase => [$statement->name->toString() => $statement],
                     default => [],
                 };
 
-                foreach ($names as $member) {
-                    $members[is_string($member) ? $member : $member->toString()] = true;
+                foreach ($names as $member => $node) {
+                    $members[$member] = mb_substr($source, $node->getStartFilePos(), $node->getEndFilePos() - $node->getStartFilePos() + 1, '8bit');
                 }
             }
 
@@ -242,7 +247,7 @@ final class NewDeadCode
     }
 
     /**
-     * @return list<string>
+     * @return array<string, Param>
      */
     private static function promoted(ClassMethod $method): array
     {
@@ -250,7 +255,7 @@ final class NewDeadCode
 
         foreach ($method->params as $parameter) {
             if ($parameter->isPromoted() && $parameter->var instanceof Variable && is_string($parameter->var->name)) {
-                $names[] = $parameter->var->name;
+                $names[$parameter->var->name] = $parameter;
             }
         }
 

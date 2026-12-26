@@ -93,7 +93,7 @@ final class NewDeadCodeTest extends TestCase
     public function testAMemberThatMovedToANewFileKeepsPassingOnlyUnderItsClass(): void
     {
         unlink('app/Old.php');
-        $this->write('app/Two.php', '<?php namespace App\Two; final class Old {} final class Two {}');
+        $this->write('app/Two.php', '<?php namespace App\Two; final class Old { public function run(): void {} } final class Two { public function run(): void {} }');
         $this->commit();
 
         $added = NewDeadCode::since('HEAD^1')->in($this->report([
@@ -127,6 +127,60 @@ final class NewDeadCodeTest extends TestCase
         ]));
 
         self::assertSame(['Unused App\Older::added'], array_column($added, 'message'));
+    }
+
+    public function testAnotherClassInThePlaceOfOneThatIsGoneIsNew(): void
+    {
+        $this->write('app/Gone.php', '<?php namespace App; final class Gone { public function run(): int { return 1; } }');
+        $this->commit();
+        unlink('app/Gone.php');
+        $this->write('app/Old.php', '<?php namespace App; final class Fresh { public function run(): int { return 2; } }');
+        $this->write('app/Other/Gone.php', '<?php namespace App\Other; interface Kept {} final class Gone { private const A = 1; public function run(): int { return 3; } }');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Old.php' => ['Unused App\Fresh::run'],
+            'app/Other/Gone.php' => ['Unused App\Other\Gone::run'],
+        ]));
+
+        self::assertSame(['Unused App\Fresh::run', 'Unused App\Other\Gone::run'], array_column($added, 'message'));
+    }
+
+    public function testARenamedClassKeepsAMemberThatNamesIt(): void
+    {
+        $old = <<<'PHP'
+            <?php
+            namespace App;
+            // één
+            final class Name
+            {
+                public const string LIMIT = 'x';
+                private int $count = 1;
+                private int $size = 2;
+                public function run(): void { $this->count = $this->size; }
+                public static function make(): Name { return new Name; }
+            }
+            PHP;
+        $this->write('app/Name.php', $old);
+        $this->commit();
+        unlink('app/Name.php');
+        $this->write('app/Title.php', str_replace(['Name', 'één'], ['Title', 'een'], $old));
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report(['app/Title.php' => ['Unused App\Title::make']]));
+
+        self::assertSame([], $added);
+    }
+
+    public function testAMovedClassKeepsAMemberThatChangedOnTheWay(): void
+    {
+        unlink('app/Old.php');
+        $this->write('app/Deep/Old.php', str_replace(['namespace App;', 'run(): void {}'], ['namespace App\Deep;', 'run(): void { return; }'], self::OLD));
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report(['app/Deep/Old.php' => ['Unused App\Deep\Old::run']]));
+
+        self::assertSame([], $added);
     }
 
     public function testTheBaseIsWhereTheBranchLeftIt(): void
