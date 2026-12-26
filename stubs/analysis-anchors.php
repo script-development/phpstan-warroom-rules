@@ -117,3 +117,8 @@ namespace OwenIt\Auditing\Contracts;
 
 // `DeadCode\ConventionPropertyUsageProvider` names it; `owen-it/laravel-auditing` is not a dependency either.
 interface Auditable {}
+
+namespace PHPUnit\Framework\Attributes;
+
+// `ForbidBlindAssertNothingSentRule` names it; `phpunit/phpunit` is a dev dependency only.
+final class Test {}

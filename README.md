@@ -65,6 +65,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | No `// ... existing code ...` comment and no body that only throws "not implemented". |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | A `#[Config]`-injected parameter declares the config value's real type, never `mixed` or no type. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | A negated Pest `toContain()` / `toContainEqual()` takes one value, and a negated `toHaveProperties()` one name. |
+| `ForbidBlindAssertNothingSentRule` | `forbidBlindAssertNothingSent.*` (three) | A test that asserts `Http::assertNothingSent()` holds a plain `Http::fake()`, after its patterned fakes and before the code it tests. |
 | `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | A model declares no `$fillable` / `$guarded` and no `#[Fillable]` / `#[Guarded]` / `#[Unguarded]`; every field is set by name. |
 | `ForbidPreviousExceptionChainRule` | `forbidPreviousExceptionChain.chained` | A class marked `@no-previous-chain` constructs no exception with a `$previous` Throwable. |
 | `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | A console command with a signature declares its options and arguments in the signature, or registers its `getOptions()` / `getArguments()` itself. |
@@ -101,6 +102,7 @@ includes:
 | `ForbidPlaceholderBodyRule` | `forbidPlaceholderBody.elidedCode` / `.notImplemented` | Function, method and closure bodies | Error on a comment of at most eight words that marks elided code (`// ... existing code ...`, `// rest of the method unchanged`, `// your logic goes here`), and on a body whose only statement throws a new exception whose literal message says it is not written yet (`Not implemented`, `TODO: …`, `stub`) or, with no message, whose class name contains `NotImplemented`. See below. |
 | `ForbidMixedConfigInjectionRule` | `forbidMixedConfigInjection.untypedConfigParameter` | Parameters of any function, method, closure or arrow function, constructor-promoted ones included, that carry `Illuminate\Container\Attributes\Config` (resolved FQCN, case-folded, so an aliased import counts and a first-party attribute named `Config` does not) | Error when the parameter declares no type or the type `mixed`. Any other declared type passes: scalar, nullable, union (`array\|string\|null`), `array`, a class. `mixed` without the attribute never fires, since framework contracts (`ValidationRule::validate()`, `CastsAttributes::get()`) require it. No escape hatch: a union expresses any config shape, and the container coerces a scalar into a scalar parameter rather than failing. Doctrine: ADR-0016 § Type Safety. |
 | `ForbidNegatedMultiValueExpectationRule` | `forbidNegatedMultiValueExpectation.severalValues` | Method calls in Pest tests whose receiver is a negated expectation | Error on `->not->toContain(a, b)` and `->not->toContainEqual(a, b)` with more than one argument or a spread one, and on `->not->toHaveProperties(…)` given anything but a literal list of at most one name. Each of these asserts its values in turn, and a negated expectation passes as soon as the call it negates throws, so the line fails only when every value is there. `->and($x)->not->…` and `->each->not->…` count too. See below. |
+| `ForbidBlindAssertNothingSentRule` | `forbidBlindAssertNothingSent.noPlainFake` / `.plainFakeFirst` / `.emptiedRecord` | `Http::assertNothingSent()` (resolved facade name, case-folded, so an alias counts) in a closure given to `it()` / `test()` or in a PHPUnit test method | Error when no plain `Http::fake()` runs before the assertion, in the test itself, in a `beforeEach()` of the file or of a `describe()` around the test, or in the class's own `setUp()`; when a patterned fake comes after a plain one, which switches it off; and when an `Http::fake()` is the statement right before the assertion, which empties the record. See § *`ForbidBlindAssertNothingSentRule`* below. |
 | `ForbidArrayFillableModelRule` | `forbidArrayFillableModel.massAssignmentDeclared` | Classes extending `Illuminate\Database\Eloquent\Model`, `Pivot` and `MorphPivot` included, and the traits they use | A `$fillable` or `$guarded` property, or a `#[Fillable]`, `#[Guarded]` or `#[Unguarded]` attribute (matched by resolved class name, so an alias counts), declared by the model or a trait it uses, or inherited from a vendor parent outside `Illuminate\Database\Eloquent` when the model declares none itself, whatever its value. |
 | `ForbidPreviousExceptionChainRule` | `forbidPreviousExceptionChain.chained` | `new` of a Throwable, and `parent::__construct()` in a Throwable, inside a class whose own docblock carries `@no-previous-chain` | Error when the argument bound to the constructor's `$previous` parameter can be anything other than `null`: Laravel's `report()` serialises every `getPrevious()` message, and a client exception's message carries part of the response body. See below. |
 | `ForbidDeadCommandParametersRule` | `forbidDeadCommandParameters.neverRegistered` | Concrete subclasses of `Illuminate\Console\Command` with a signature (a `$signature` default or a `#[Signature]` attribute on the class) that inherit or declare a `getOptions()` or `getArguments()` of their own, a trait's or an app parent's | Error when no constructor that runs reaches `specifyParameters()`: `Command::__construct()` calls it only without a signature, so those options and arguments are never registered and reading one throws at run time. See below. |
@@ -597,6 +599,24 @@ The receiver is matched by type: `Pest\Expectation` declares `$not` as `Pest\Exp
 The fix is one negation per value: `->not->toContain(a)->not->toContain(b)`. A value that was only an explanation goes in a message instead, such as `expect(str_contains($text, $secret))->toBeFalse('the secret never reaches the log')`.
 
 The rule needs PHPStan to analyse the tests. A consumer whose `phpstan.neon` leaves `tests/` out can run a second analysis over `tests/` that loads only this rule.
+
+### `ForbidBlindAssertNothingSentRule` — why a plain fake, and where it goes
+
+Laravel's HTTP client records a request only while it is faked. Tried on `illuminate/http` 13, with a request the app sends and whose exception it swallows:
+
+| Faked in the test | `Http::assertNothingSent()` |
+|---|---|
+| nothing, or only `Http::preventStrayRequests()` | passes |
+| `Http::fake([...])` for another host, with `preventStrayRequests()` | passes |
+| `Http::fake()` | fails |
+
+The fix is one line, `Http::fake();`, after the patterned fakes and before the code under test. Laravel takes the first fake that answers, so a plain one that comes first, also from a `beforeEach()`, answers every request and the patterns are never reached. `Http::fake(['*' => ...])` counts as a plain one.
+
+Every `Http::fake()`, plain or patterned, also empties what was recorded so far. One that runs after the code under test hides the request it should catch, so the assertion can never fail. The rule reports that only where the fake is the statement right before the assertion. In every other case it cannot see where the code under test stands, so a fake placed too late passes: read that when you add the line.
+
+The rule reads one file. A fake in a helper, a trait, a parent class or `Pest.php` is not seen, and one in a function inside the test, a branch or a loop does not count unless the assertion stands in there too, because nothing shows that it runs. A test that leans on such a fake repeats the line. An assertion in a helper or an `afterEach()` is not judged: the rule cannot tell which test it runs in. `Mail::assertNothingSent()` and `Notification::assertNothingSent()` never match, and neither does an injected `Illuminate\Http\Client\Factory`.
+
+The rule needs PHPStan to analyse the tests, as `ForbidNegatedMultiValueExpectationRule` does; a second analysis over `tests/` must list this rule too.
 
 ### `ForbidArrayFillableModelRule` — where a declaration is reported, and `$guarded = ['*']`
 
