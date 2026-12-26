@@ -14,6 +14,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\TrinaryLogic;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use RuntimeException;
 use ShipMonk\PHPStan\DeadCode\Enum\AccessType;
 use ShipMonk\PHPStan\DeadCode\Graph\ClassConstantRef;
 use ShipMonk\PHPStan\DeadCode\Graph\ClassConstantUsage;
@@ -102,7 +103,13 @@ final class BladeTemplateUsageProvider implements MemberUsageProvider
                 continue;
             }
 
-            preg_match_all('/(->|\b[A-Z]\w*::)(\w+)(?:\s*(\())?/', (string) file_get_contents($file->getPathname()), $matches, PREG_SET_ORDER);
+            $template = file_get_contents($file->getPathname());
+
+            if ($template === false) {
+                throw new RuntimeException("Blade template {$file->getPathname()} can't be read, so what it uses would look dead.");
+            }
+
+            preg_match_all('/(->|\b[A-Z]\w*::)(\w+)(?:\s*(\())?/', $template, $matches, PREG_SET_ORDER);
 
             foreach ($matches as $match) {
                 $this->named[$match[1] . $match[2] . (isset($match[3]) ? '()' : '')] = true;

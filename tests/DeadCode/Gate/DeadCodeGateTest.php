@@ -184,6 +184,24 @@ final class DeadCodeGateTest extends TestCase
         self::assertFileExists("{$this->repository}/.git/{$name}/gate.neon");
     }
 
+    public function testATemplateThatCannotBeReadFailsAsBroken(): void
+    {
+        $this->write('resources/views/page.blade.php', '{{ $address->street }}');
+        $this->write('app/Address.php', '<?php namespace App; final class Address { public function __construct(public string $street) {} }');
+        $this->write('main.php', '<?php echo App\Old::used(); new App\Address("a");');
+        $this->commit();
+
+        self::assertSame(0, $this->gate()[0]);
+
+        $this->shell('rm -rf .cache resources/views/page.blade.php');
+        symlink('gone', "{$this->repository}/resources/views/page.blade.php");
+
+        [$status, $output] = $this->gate();
+
+        self::assertSame(2, $status, $output);
+        self::assertStringContainsString("page.blade.php can't be read", $output);
+    }
+
     public function testAnInterfaceNobodyCallsFailsOnItsClass(): void
     {
         $this->write('app/Point.php', '<?php namespace App; interface Point { public function run(): int; }');
