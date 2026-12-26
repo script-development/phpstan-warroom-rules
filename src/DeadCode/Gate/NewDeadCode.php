@@ -121,7 +121,9 @@ final class NewDeadCode
 
         foreach ($decoded['files'] as $path => $file) {
             foreach ($file['messages'] as $finding) {
-                if (!str_starts_with($finding['identifier'] ?? '', 'shipmonk.')) {
+                $identifier = $finding['identifier'] ?? '';
+
+                if (!str_starts_with($identifier, 'shipmonk.')) {
                     throw new Broken("{$path}:{$finding['line']} {$finding['message']}");
                 }
 
@@ -138,7 +140,13 @@ final class NewDeadCode
                 // PHPStan names the class behind the path of a trait.
                 $relative = mb_substr(explode(' (in context of ', $path)[0], mb_strlen($this->root) + 1);
 
-                if ($this->isNew($relative, $match[1], $match[2]) && !$this->isInterface($relative, $match[1])) {
+                $member = match (true) {
+                    str_starts_with($identifier, 'shipmonk.deadMethod') => "{$match[2]}()",
+                    str_starts_with($identifier, 'shipmonk.deadProperty') => "\${$match[2]}",
+                    default => $match[2],
+                };
+
+                if ($this->isNew($relative, $match[1], $member) && ($member === $match[2] || !$this->isInterface($relative, $match[1]))) {
                     $added[] = ['file' => $relative, 'line' => (int) $finding['line'], 'message' => $finding['message']];
                 }
             }
@@ -186,7 +194,7 @@ final class NewDeadCode
     }
 
     /**
-     * Often only the classes behind an interface are called by type. Without any call, the detector reports theirs.
+     * Often a method or a property is used only through the classes behind an interface. Without any use, the detector reports theirs. A constant it reports on the interface alone.
      */
     private function isInterface(string $file, string $class): bool
     {
@@ -210,7 +218,7 @@ final class NewDeadCode
     }
 
     /**
-     * @return array<string, array{file: string, members: array<string, string>}> by class, each member with its code
+     * @return array<string, array{file: string, members: array<string, string>}> by class; a member is `method()`, `$property` or `CONSTANT`, with its code
      */
     private static function membersIn(string $commit, string $file): array
     {
@@ -226,8 +234,8 @@ final class NewDeadCode
 
             foreach ($class->stmts as $statement) {
                 $names = match (true) {
-                    $statement instanceof ClassMethod => [$statement->name->toString() => $statement, ...self::promoted($statement)],
-                    $statement instanceof Property => array_fill_keys(array_map(static fn($property) => $property->name->toString(), $statement->props), $statement),
+                    $statement instanceof ClassMethod => ["{$statement->name->toString()}()" => $statement, ...self::promoted($statement)],
+                    $statement instanceof Property => array_fill_keys(array_map(static fn($property) => "\${$property->name->toString()}", $statement->props), $statement),
                     $statement instanceof ClassConst => array_fill_keys(array_map(static fn($constant) => $constant->name->toString(), $statement->consts), $statement),
                     $statement instanceof EnumCase => [$statement->name->toString() => $statement],
                     default => [],
@@ -255,7 +263,7 @@ final class NewDeadCode
 
         foreach ($method->params as $parameter) {
             if ($parameter->isPromoted() && $parameter->var instanceof Variable && is_string($parameter->var->name)) {
-                $names[$parameter->var->name] = $parameter;
+                $names["\${$parameter->var->name}"] = $parameter;
             }
         }
 
