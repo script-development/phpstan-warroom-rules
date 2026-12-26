@@ -39,18 +39,6 @@ use function ucwords;
  */
 final class RouteAbilityUsageProvider implements MemberUsageProvider
 {
-    /** @var array<string, int> route method => position of its action argument */
-    private const array ACTION_ARGUMENT = [
-        'get' => 1,
-        'post' => 1,
-        'put' => 1,
-        'patch' => 1,
-        'delete' => 1,
-        'options' => 1,
-        'any' => 1,
-        'match' => 2,
-    ];
-
     public function __construct(
         private ReflectionProvider $reflectionProvider,
     ) {}
@@ -71,11 +59,14 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
         $first = $models->isArray()->yes() ? $models->getOffsetValueType(new ConstantIntegerType(0)) : $models;
         $usages = [];
 
+        $abilities = $scope->getType($args[0]->value)->getConstantStrings();
+
         foreach ($this->policies($first, $node, $scope) as $policy) {
-            foreach ($scope->getType($args[0]->value)->getConstantStrings() as $ability) {
+            // An ability that a method returns can be any of the policy's.
+            foreach ($abilities === [] ? [null] : $abilities as $ability) {
                 $usages[] = new ClassMethodUsage(
                     UsageOrigin::createRegular($node, $scope),
-                    new ClassMethodRef($policy, $this->policyMethod($ability->getValue()), possibleDescendant: false),
+                    new ClassMethodRef($policy, $ability === null ? null : $this->policyMethod($ability->getValue()), possibleDescendant: false),
                 );
             }
         }
@@ -120,7 +111,7 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
 
         $models = [];
 
-        foreach ($this->actionMethods($scope->getType($action->value)) as [$controller, $method]) {
+        foreach (RouteActions::methods($scope->getType($action->value)) as [$controller, $method]) {
             if (!$this->reflectionProvider->hasClass($controller)) {
                 continue;
             }
@@ -144,7 +135,7 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
     private function routeAction(MethodCall $can): ?Arg
     {
         for ($call = $can->var; $call instanceof MethodCall || $call instanceof StaticCall; $call = $call instanceof MethodCall ? $call->var : null) {
-            $position = $call->name instanceof Identifier ? self::ACTION_ARGUMENT[$call->name->toLowerString()] ?? null : null;
+            $position = $call->name instanceof Identifier ? RouteActions::ARGUMENT[$call->name->toLowerString()] ?? null : null;
 
             if ($position !== null) {
                 return $call->getArgs()[$position] ?? null;
@@ -152,29 +143,6 @@ final class RouteAbilityUsageProvider implements MemberUsageProvider
         }
 
         return null;
-    }
-
-    /**
-     * @return list<array{string, string}>
-     */
-    private function actionMethods(Type $action): array
-    {
-        $methods = [];
-
-        foreach ($action->getConstantArrays() as $pair) {
-            foreach ($pair->getOffsetValueType(new ConstantIntegerType(0))->getConstantStrings() as $controller) {
-                foreach ($pair->getOffsetValueType(new ConstantIntegerType(1))->getConstantStrings() as $method) {
-                    $methods[] = [$controller->getValue(), $method->getValue()];
-                }
-            }
-        }
-
-        foreach ($action->getConstantStrings() as $controller) {
-            $parts = explode('@', $controller->getValue(), 2);
-            $methods[] = [$parts[0], $parts[1] ?? '__invoke'];
-        }
-
-        return $methods;
     }
 
     /**

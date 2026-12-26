@@ -20,4 +20,9 @@ final class RouteFactory
     {
         return new Route;
     }
+
+    public static function ability(): string
+    {
+        return 'rename' . random_int(0, 1);
+    }
 }

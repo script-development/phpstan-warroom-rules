@@ -13,6 +13,9 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\Broken;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\NewDeadCode;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\RouteActions;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AppendOnlyLogMessage;
 use ScriptDevelopment\PhpstanWarroomRules\Support\AuditWriteMarker;
 use ScriptDevelopment\PhpstanWarroomRules\Support\ClassName;
@@ -68,10 +71,13 @@ final class ExtensionRegistrationTest extends TestCase
     private const array HELPERS = [
         AppendOnlyLogMessage::class,
         AuditWriteMarker::class,
+        Broken::class,
         ClassName::class,
         FacadeServices::class,
         NamespacePrefix::class,
+        NewDeadCode::class,
         ResourceDataBaseClass::class,
+        RouteActions::class,
     ];
 
     public function testEveryServiceClassIsRegisteredAndEveryRegistrationIsAServiceClass(): void

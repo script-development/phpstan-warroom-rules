@@ -21,3 +21,29 @@ services:
         class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\ScopeAttributeUsageProvider
         tags:
             - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\JsonPayloadUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\RouteActionUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\EnumClassUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    bladeTemplateUsageProvider:
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\BladeTemplateUsageProvider
+        arguments:
+            viewsDirectory: %currentWorkingDirectory%/resources/views
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\ConventionPropertyUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
+    -
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\ConstructorUsageProvider
+        tags:
+            - shipmonk.deadCode.memberUsageProvider
