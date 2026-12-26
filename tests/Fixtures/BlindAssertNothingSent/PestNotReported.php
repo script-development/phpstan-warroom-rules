@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types = 1);
+
+namespace App\Tests\BlindAssertNothingSent;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+
+describe('a group with a hook', function(): void {
+    beforeEach(function(): void {
+        Http::fake(['api.example.test/*' => 1]);
+        Http::fake();
+    });
+
+    it('leaves the fake to the hook', function(): void {
+        Http::assertNothingSent();
+    });
+
+    describe('a group within', function(): void {
+        test('is covered by the outer hook', fn() => Http::assertNothingSent());
+    });
+});
+
+it('fakes plainly', function(): void {
+    Http::fake();
+    Http::assertNothingSent();
+});
+
+it('fakes plainly after its patterns', function(): void {
+    Http::preventStrayRequests();
+    Http::fake(['api.example.test/*' => 1]);
+    Http::fake();
+    Http::assertNothingSent();
+    Http::fake(['later.example.test/*' => 1]);
+});
+
+it('fakes every url by name', function(): void {
+    Http::fake(['api.example.test/*' => 1, '*' => 2]);
+    Http::assertNothingSent();
+});
+
+it('fakes with null', function(): void {
+    Http::fake(null);
+    Http::assertNothingSent();
+});
+
+it('asserts on another facade', function(): void {
+    Mail::assertNothingSent();
+    $method = 'assertNothingSent';
+    Http::$method();
+    Http::assertSentCount(0);
+    $assertion = Http::assertNothingSent(...);
+});
+
+function assertQuiet(): void
+{
+    Http::assertNothingSent();
+}
+
+afterEach(function(): void {
+    Http::assertNothingSent();
+});
+
+$name = 'it';
+$name('is called through a variable', function(): void {
+    Http::assertNothingSent();
+});
+$it = it(...);
