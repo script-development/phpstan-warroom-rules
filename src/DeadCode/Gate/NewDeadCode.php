@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate;
 
+use const ARRAY_FILTER_USE_BOTH;
+
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
@@ -12,11 +14,17 @@ use PhpParser\Node\Stmt\EnumCase;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 
+use function array_any;
+use function array_diff_key;
+use function array_filter;
 use function array_key_exists;
 use function array_map;
 use function array_slice;
+use function basename;
 use function count;
 use function escapeshellarg;
 use function exec;
@@ -30,6 +38,7 @@ use function mb_strlen;
 use function mb_substr;
 use function preg_match;
 use function str_ends_with;
+use function str_replace;
 use function str_starts_with;
 
 /**
@@ -56,42 +65,39 @@ final class NewDeadCode
     private const string CONTROL = 'DeadCodeGate\DeadCodeControl::neverCalled';
 
     /**
-     * @param array<string, string|null> $changed changed file => the file it was at the base
-     * @param array<string, true>        $members `Class::member`, by short class name, in every changed file as it was
-     * @param array<string, true>        $inFile  `file::member`, by the file's name at the base
+     * @param array<string, string|null>                                       $changed changed file => the file it was at the base
+     * @param array<string, array{file: string, members: array<string, true>}> $before  the classes of every changed file as it was
+     * @param array<string, array{file: string, members: array<string, true>}> $gone    those the change left under no file
      */
     private function __construct(
         private string $root,
         private array $changed,
-        private array $members,
-        private array $inFile,
+        private array $before,
+        private array $gone,
     ) {}
 
     public static function since(string $base): self
     {
         $root = self::git('rev-parse --show-toplevel')[0] ?? throw new Broken('This is no git checkout.');
         $from = self::git('merge-base ' . escapeshellarg($base) . ' HEAD')[0] ?? throw new Broken("No common commit with {$base}.");
-        $changed = $members = $inFile = [];
+        $changed = $before = $after = [];
 
         foreach (self::git('-c core.quotePath=false diff --name-status --find-renames ' . $from . ' HEAD') as $line) {
             $fields = explode("\t", $line);
             $old = str_starts_with($fields[0], 'A') ? null : $fields[1];
+            $new = str_starts_with($fields[0], 'D') ? null : $fields[count($fields) - 1];
 
-            if (!str_starts_with($fields[0], 'D')) {
-                $changed[$fields[count($fields) - 1]] = $old;
+            if ($new !== null) {
+                $changed[$new] = $old;
+                $after += self::membersIn('HEAD', $new);
             }
 
-            if ($old === null || !str_ends_with($old, '.php')) {
-                continue;
-            }
-
-            foreach (self::membersOf(implode("\n", self::git('show ' . escapeshellarg("{$from}:{$old}")))) as [$class, $member]) {
-                $members["{$class}::{$member}"] = true;
-                $inFile["{$old}::{$member}"] = true;
+            if ($old !== null) {
+                $before += self::membersIn($from, $old);
             }
         }
 
-        return new self($root, $changed, $members, $inFile);
+        return new self($root, $changed, $before, array_diff_key($before, $after));
     }
 
     /**
@@ -119,11 +125,11 @@ final class NewDeadCode
                     throw new Broken("{$path}:{$finding['line']} {$finding['message']}");
                 }
 
-                if (preg_match('/((?:\w+\\\)*(\w+))::\$?(\w+)/', $finding['message'], $match) !== 1) {
+                if (preg_match('/([\w\\\]+)::\$?(\w+)/', $finding['message'], $match) !== 1) {
                     throw new Broken("No class member in \"{$finding['message']}\"");
                 }
 
-                if ("{$match[1]}::{$match[3]}" === self::CONTROL) {
+                if ("{$match[1]}::{$match[2]}" === self::CONTROL) {
                     $controlled = true;
 
                     continue;
@@ -132,7 +138,7 @@ final class NewDeadCode
                 // PHPStan names the class behind the path of a trait.
                 $relative = mb_substr(explode(' (in context of ', $path)[0], mb_strlen($this->root) + 1);
 
-                if ($this->isNew($relative, $match[2], $match[3]) && !$this->isInterface($relative, $match[2])) {
+                if ($this->isNew($relative, $match[1], $match[2]) && !$this->isInterface($relative, $match[1])) {
                     $added[] = ['file' => $relative, 'line' => (int) $finding['line'], 'message' => $finding['message']];
                 }
             }
@@ -151,8 +157,28 @@ final class NewDeadCode
             return false;
         }
 
-        return !isset($this->members["{$class}::{$member}"])
-            && !isset($this->inFile["{$this->changed[$file]}::{$member}"]);
+        $before = isset($this->before[$class]) ? [$this->before[$class]] : $this->movedOrRenamed($file, $class);
+
+        return !array_any($before, static fn(array $was): bool => isset($was['members'][$member]));
+    }
+
+    /**
+     * What a class without a namesake at the base can have been there: a class that is gone, with its short name or in its file.
+     *
+     * @return array<string, array{file: string, members: array<string, true>}>
+     */
+    private function movedOrRenamed(string $file, string $class): array
+    {
+        return array_filter(
+            $this->gone,
+            fn(array $was, string $name): bool => $was['file'] === $this->changed[$file] || self::short($name) === self::short($class),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    private static function short(string $class): string
+    {
+        return basename(str_replace('\\', '/', $class));
     }
 
     /**
@@ -161,7 +187,7 @@ final class NewDeadCode
     private function isInterface(string $file, string $class): bool
     {
         foreach (self::classesOf((string) file_get_contents("{$this->root}/{$file}")) as $declared) {
-            if ($declared instanceof Interface_ && $declared->name?->toString() === $class) {
+            if ($declared instanceof Interface_ && $declared->namespacedName?->toString() === $class) {
                 return true;
             }
         }
@@ -174,18 +200,24 @@ final class NewDeadCode
      */
     private static function classesOf(string $source): array
     {
-        return (new NodeFinder)->findInstanceOf((new ParserFactory)->createForHostVersion()->parse($source) ?? [], ClassLike::class);
+        $parsed = (new ParserFactory)->createForHostVersion()->parse($source) ?? [];
+
+        return (new NodeFinder)->findInstanceOf((new NodeTraverser(new NameResolver))->traverse($parsed), ClassLike::class);
     }
 
     /**
-     * @return list<array{string, string}>
+     * @return array<string, array{file: string, members: array<string, true>}> by class
      */
-    private static function membersOf(string $source): array
+    private static function membersIn(string $commit, string $file): array
     {
-        $members = [];
+        if (!str_ends_with($file, '.php')) {
+            return [];
+        }
 
-        foreach (self::classesOf($source) as $class) {
-            $name = $class->name?->toString() ?? '';
+        $classes = [];
+
+        foreach (self::classesOf(implode("\n", self::git('show ' . escapeshellarg("{$commit}:{$file}")))) as $class) {
+            $members = [];
 
             foreach ($class->stmts as $statement) {
                 $names = match (true) {
@@ -197,12 +229,16 @@ final class NewDeadCode
                 };
 
                 foreach ($names as $member) {
-                    $members[] = [$name, is_string($member) ? $member : $member->toString()];
+                    $members[is_string($member) ? $member : $member->toString()] = true;
                 }
+            }
+
+            if ($class->namespacedName !== null) {
+                $classes[$class->namespacedName->toString()] = ['file' => $file, 'members' => $members];
             }
         }
 
-        return $members;
+        return $classes;
     }
 
     /**

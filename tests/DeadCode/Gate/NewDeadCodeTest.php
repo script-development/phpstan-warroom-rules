@@ -20,9 +20,10 @@ final class NewDeadCodeTest extends TestCase
         namespace App;
         final class Old
         {
+            use Walks;
             public const string LIMIT = 'x', OTHER = 'y';
             private int $count = 1, $size = 2;
-            public function __construct(int $plain, private string $promoted) {}
+            public function __construct(int $plain, private string $promoted, private int $second) {}
             public function run(): void {}
         }
         enum Kind { case One; }
@@ -62,7 +63,7 @@ final class NewDeadCodeTest extends TestCase
             'app/Old.php' => [
                 'Unused App\Old::LIMIT', 'Unused App\Old::OTHER', 'Unused App\Old::run',
                 'Property App\Old::$count is never read', 'Property App\Old::$size is never read',
-                'Property App\Old::$promoted is never read', 'Unused App\Kind::One',
+                'Property App\Old::$promoted is never read', 'Property App\Old::$second is never read', 'Unused App\Kind::One',
                 'Unused App\Old::plain', 'Unused App\Old::added',
             ],
             'app/Fresh.php' => ['Unused App\Fresh::run'],
@@ -70,8 +71,8 @@ final class NewDeadCodeTest extends TestCase
         ]));
 
         self::assertSame([
-            ['file' => 'app/Old.php', 'line' => 8, 'message' => 'Unused App\Old::plain'],
-            ['file' => 'app/Old.php', 'line' => 9, 'message' => 'Unused App\Old::added'],
+            ['file' => 'app/Old.php', 'line' => 9, 'message' => 'Unused App\Old::plain'],
+            ['file' => 'app/Old.php', 'line' => 10, 'message' => 'Unused App\Old::added'],
             ['file' => 'app/Fresh.php', 'line' => 1, 'message' => 'Unused App\Fresh::run'],
         ], $added);
     }
@@ -100,6 +101,32 @@ final class NewDeadCodeTest extends TestCase
         ]));
 
         self::assertSame(['Unused App\Two\Two::run'], array_column($added, 'message'));
+    }
+
+    public function testAClassThatStaysHidesNothingOfAnother(): void
+    {
+        $this->write('app/Old.php', self::OLD . "\nfinal class Second { public function run(): void {} }");
+        $this->write('app/Other/Old.php', '<?php namespace App\Other; final class Old { public function run(): void {} }');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Old.php' => ['Unused App\Old::run', 'Unused App\Second::run'],
+            'app/Other/Old.php' => ['Unused App\Other\Old::run'],
+        ]));
+
+        self::assertSame(['Unused App\Second::run', 'Unused App\Other\Old::run'], array_column($added, 'message'));
+    }
+
+    public function testAClassRenamedInItsFileKeepsItsOldMembers(): void
+    {
+        $this->write('app/Old.php', str_replace('class Old', 'class Older', self::OLD));
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report([
+            'app/Old.php' => ['Unused App\Older::run', 'Unused App\Older::added'],
+        ]));
+
+        self::assertSame(['Unused App\Older::added'], array_column($added, 'message'));
     }
 
     public function testTheBaseIsWhereTheBranchLeftIt(): void
