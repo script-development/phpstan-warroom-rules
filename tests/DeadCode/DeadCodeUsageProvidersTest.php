@@ -20,6 +20,7 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
         return [
             __DIR__ . '/../../vendor/shipmonk/dead-code-detector/rules.neon',
             __DIR__ . '/../../dead-code.neon',
+            __DIR__ . '/dead-code-fixtures.neon',
         ];
     }
 
@@ -39,15 +40,29 @@ final class DeadCodeUsageProvidersTest extends RuleTestCase
             self::FIXTURES . 'Events.php',
             self::FIXTURES . 'Article.php',
             self::FIXTURES . 'ScopeOutsideModel.php',
+            self::FIXTURES . 'Payloads.php',
+            self::FIXTURES . 'Conventions.php',
         ], [
             ['Unused App\Support\DeadCode\ScopeOutsideModel::published', 12],
             ['Property App\Events\DeadCode\ArticlePublished::$secret is never read', 13],
             ['Unused App\Policies\DeadCode\CommentPolicy::hide', 18],
+            ['Unused App\Conventions\DeadCode\UnreachedKind::Never', 22],
             ['Unused App\Models\DeadCode\Article::unattributed', 22],
+            ['Property App\Conventions\DeadCode\Job::$attempts is never read', 29],
             ['Property App\Events\DeadCode\ArticleArchived::$title is never read', 29],
             ['Unused App\Policies\DeadCode\ArticlePolicy::share', 34],
+            ['Property App\Conventions\DeadCode\Letter::$internal is never read', 36],
             ['Unused App\Policies\DeadCode\ArticlePolicy::unreached', 49],
             ['Property App\Events\DeadCode\ArticleViewed::$articleId is never read', 52],
+            ['Unused App\Conventions\DeadCode\Wrapper::stream_open', 57],
+            ['Property App\Conventions\DeadCode\PlainThing::$tries is never read', 65],
+            ['Property App\Http\DeadCode\KeptDto::$neverSent is never read', 74],
+            ['Unused App\Conventions\DeadCode\PlanChannel::leave', 75],
+            ['Property App\Http\DeadCode\Envelope::$leftOut is never read', 82],
+            ['Unused App\Conventions\DeadCode\PlanController::hidden', 85],
+            ['Unused App\Conventions\DeadCode\Address::FAX', 92],
+            ['Property App\Conventions\DeadCode\Address::$country is never read', 96],
+            ['Unused App\Conventions\DeadCode\Address::unprinted', 109],
         ]);
     }
 

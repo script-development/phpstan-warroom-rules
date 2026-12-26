@@ -30,8 +30,34 @@ class Route
 
 class RouteRegistrar
 {
+    public function get(string $uri, array|string|null $action = null): Route
+    {
+        return new Route;
+    }
+
     public function post(string $uri, array|string|null $action = null): Route
     {
         return new Route;
     }
 }
+
+namespace Illuminate\Broadcasting\Broadcasters;
+
+abstract class Broadcaster
+{
+    public function channel(string $channel, callable|string $callback): static
+    {
+        return $this;
+    }
+}
+
+namespace Symfony\Component\HttpFoundation;
+
+class JsonResponse
+{
+    public function __construct(mixed $data = null) {}
+}
+
+namespace OwenIt\Auditing\Contracts;
+
+interface Auditable {}

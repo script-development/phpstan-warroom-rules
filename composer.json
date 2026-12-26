@@ -9,6 +9,9 @@
         "static-analysis",
         "laravel"
     ],
+    "bin": [
+        "bin/dead-code-gate"
+    ],
     "require": {
         "php": "^8.4",
         "phpstan/phpstan": "^2.3",

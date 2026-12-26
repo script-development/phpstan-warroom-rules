@@ -1,0 +1,103 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types = 1);
+
+/**
+ * Fails when a change adds dead PHP code. What was already dead at the base passes, also in a file that moved.
+ *
+ * Usage: vendor/bin/dead-code-gate <base> <phpstan config> [<phpstan option>...]
+ *   <base>    a commit that HEAD builds on; in CI, HEAD^1 of the pull request's merge commit
+ *   <config>  includes the detector's rules.neon and dead-code.neon, and names the paths
+ *
+ * Exit: 0 no new dead code, 1 new dead code, 2 the check itself did not work.
+ */
+
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\Broken;
+use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\NewDeadCode;
+
+$autoload = $GLOBALS['_composer_autoload_path'] ?? __DIR__ . '/../vendor/autoload.php';
+require $autoload;
+
+$phpstan = static function(array $arguments) use ($autoload): array {
+    $process = proc_open(
+        [\PHP_BINARY, dirname(realpath($autoload)) . '/bin/phpstan', ...$arguments],
+        [1 => ['pipe', 'w'], 2 => \STDERR],
+        $pipes,
+        null,
+        // In an agent's environment PHPStan prints another report.
+        array_diff_key(getenv(), array_flip(['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE'])),
+    );
+
+    if ($process === false) {
+        throw new Broken('PHPStan did not start.');
+    }
+
+    $output = (string) stream_get_contents($pipes[1]);
+
+    return [proc_close($process), $output];
+};
+
+try {
+    [, $base, $config] = $argv + [1 => '', 2 => ''];
+
+    if ($base === '' || $config === '') {
+        throw new Broken('Usage: vendor/bin/dead-code-gate <base> <phpstan config> [<phpstan option>...]');
+    }
+
+    if (!is_file($config)) {
+        throw new Broken("There is no {$config}.");
+    }
+
+    // Outside vendor, because the detector counts all of vendor as used.
+    $directory = sys_get_temp_dir() . '/dead-code-gate-' . md5((string) realpath($config));
+
+    if (!is_dir($directory) && !mkdir($directory)) {
+        throw new Broken("{$directory} could not be made.");
+    }
+
+    file_put_contents("{$directory}/DeadCodeControl.php", NewDeadCode::CONTROL_SOURCE);
+    file_put_contents("{$directory}/gate.neon", json_encode([
+        'includes' => [realpath($config)],
+        'parameters' => [
+            'customRulesetUsed' => true,
+            'paths' => ["{$directory}/DeadCodeControl.php"],
+            // The app's ignores for its other rules match nothing here.
+            'reportUnmatchedIgnoredErrors' => false,
+        ],
+    ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES));
+    $config = "{$directory}/gate.neon";
+
+    $analyse = ['analyse', '--configuration=' . $config, '--no-progress', '--error-format=json', ...array_slice($argv, 3)];
+    $gate = NewDeadCode::since($base);
+    $added = $gate->in($phpstan($analyse)[1]);
+
+    if ($added !== []) {
+        // A nested data object can look unread on an old result cache, so only a run without one may fail the check.
+        [$status] = $phpstan(['clear-result-cache', '--configuration=' . $config, '--quiet']);
+
+        if ($status !== 0) {
+            throw new Broken("PHPStan did not clear its result cache (exit {$status}).");
+        }
+
+        $added = $gate->in($phpstan($analyse)[1]);
+    }
+} catch (Throwable $e) {
+    fwrite(\STDERR, 'The dead-code check itself did not work: ' . $e->getMessage() . "\n");
+    exit(2);
+}
+
+if ($added === []) {
+    echo "No new dead code.\n";
+    exit(0);
+}
+
+foreach ($added as $finding) {
+    echo getenv('GITHUB_ACTIONS') === 'true'
+        ? "::error file={$finding['file']},line={$finding['line']},title=Dead code::{$finding['message']}\n"
+        : "{$finding['file']}:{$finding['line']}  {$finding['message']}\n";
+}
+
+echo "\n", count($added), " new and unused outside the tests. Remove it, or let the code that needs it come in the same pull request.\n",
+    "Is it used where the check can't see it? Write in its docblock who uses it: @api <who uses it, and how>\n";
+exit(1);

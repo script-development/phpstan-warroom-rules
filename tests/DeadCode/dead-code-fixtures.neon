@@ -1,0 +1,7 @@
+services:
+    bladeTemplateUsageProvider!:
+        class: ScriptDevelopment\PhpstanWarroomRules\DeadCode\BladeTemplateUsageProvider
+        arguments:
+            viewsDirectory: %rootDir%/../../../tests/Fixtures/DeadCode/views
+        tags:
+            - shipmonk.deadCode.memberUsageProvider

@@ -11,6 +11,8 @@ use App\Http\Controllers\DeadCode\ArticleController;
 use App\Http\Controllers\DeadCode\FeatureArticleController;
 use App\Models\DeadCode\Article;
 use App\Models\DeadCode\Comment;
+use App\Models\DeadCode\Label;
+use App\Policies\DeadCode\LabelPrinter;
 use App\Support\DeadCode\Gatekeeper;
 use App\Support\DeadCode\RouteFactory;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +41,9 @@ $can = 'can';
 Route::post('articles/{article}/e', [ArticleController::class, 'archive'])->{$can}('unreached', 'article');
 $name = 'name';
 Route::post('articles/{article}/f', [ArticleController::class, 'missing'])->{$name}('f')->can('unreached', 'article');
+Route::post('labels/{label}', [ArticleController::class, 'archive'])->can(RouteFactory::ability(), Label::class);
+
+$print = static fn(LabelPrinter $printer): int => $printer->copies();
 
 new ArticlePublished(1, 'secret');
 new ArticleArchived(1, 'title');
