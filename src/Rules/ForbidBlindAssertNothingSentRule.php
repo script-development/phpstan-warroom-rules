@@ -12,6 +12,7 @@ use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
@@ -57,9 +58,10 @@ use function str_starts_with;
  * or a PHPUnit test method. The fakes that count are those in the test before
  * the assertion, and those in the `beforeEach()` of the file or of a `describe()`
  * around the test, or in its class's own `setUp()`. A fake in a helper, a trait,
- * a parent class or `Pest.php` is not seen, so such a test repeats the line. An
- * assertion in a helper or an `afterEach()` is not judged, because the rule
- * cannot tell which test it runs in. `'*'` as a key makes a fake a plain one.
+ * a parent class or `Pest.php` is not seen, and one in a function inside the test
+ * does not count, because nothing shows that it runs: such a test repeats the
+ * line. A fake under a condition does count. An assertion in a helper or an
+ * `afterEach()` is not judged, because the rule cannot tell which test it runs in. `'*'` as a key makes a fake a plain one.
  *
  * Doctrine source: war-room §The Claim Gate — Choose the assertion that can fail.
  *
@@ -119,7 +121,7 @@ final class ForbidBlindAssertNothingSentRule implements Rule
             $error = self::judge($assertion, [
                 ...self::setUpFakes($nodes, $test),
                 ...array_filter(
-                    self::httpCalls([$test], self::FAKE_METHOD),
+                    self::fakesRunIn($test, $assertion),
                     static fn(StaticCall $fake): bool => $fake->getStartFilePos() < $assertion->getStartFilePos(),
                 ),
             ]);
@@ -212,7 +214,7 @@ final class ForbidBlindAssertNothingSentRule implements Rule
             $group = self::innermostAround($groups, $hook);
 
             if ($group === null || self::contains($group, $test)) {
-                $fakes = [...$fakes, ...self::httpCalls([$hook], self::FAKE_METHOD)];
+                $fakes = [...$fakes, ...self::fakesRunIn($hook, $test)];
             }
         }
 
@@ -220,11 +222,30 @@ final class ForbidBlindAssertNothingSentRule implements Rule
 
         foreach ($class instanceof Class_ ? $class->getMethods() : [] as $method) {
             if ($method->name->toLowerString() === self::SET_UP_METHOD) {
-                $fakes = [...$fakes, ...self::httpCalls([$method], self::FAKE_METHOD)];
+                $fakes = [...$fakes, ...self::fakesRunIn($method, $test)];
             }
         }
 
         return $fakes;
+    }
+
+    /**
+     * The fakes in a test, a hook or a `setUp()`. One inside a further function is left out,
+     * because nothing shows that it runs, unless the assertion stands in that function too.
+     *
+     * @return list<StaticCall>
+     */
+    private static function fakesRunIn(Node $function, Node $assertion): array
+    {
+        $inner = array_filter(
+            new NodeFinder()->findInstanceOf([$function], FunctionLike::class),
+            static fn(FunctionLike $candidate): bool => $candidate !== $function && !self::contains($candidate, $assertion),
+        );
+
+        return array_values(array_filter(
+            self::httpCalls([$function], self::FAKE_METHOD),
+            static fn(StaticCall $fake): bool => !array_any($inner, static fn(FunctionLike $candidate): bool => self::contains($candidate, $fake)),
+        ));
     }
 
     /**

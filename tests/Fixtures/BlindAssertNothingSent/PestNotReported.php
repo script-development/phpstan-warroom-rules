@@ -71,3 +71,27 @@ $name('is called through a variable', function(): void {
     Http::assertNothingSent();
 });
 $it = it(...);
+
+it('fakes and asserts in one inner function', function(): void {
+    $run = function(): void {
+        Http::fake();
+        mb_strtolower('the code under test');
+        Http::assertNothingSent();
+    };
+    $run();
+});
+
+it('only defines a pattern after its plain fake', function(): void {
+    Http::fake();
+    $later = static fn() => Http::fake(['api.example.test/*' => 1]);
+    Http::assertNothingSent();
+});
+
+it('fakes under a condition', function(bool $fakes): void {
+    if ($fakes) {
+        Http::fake();
+    }
+
+    mb_strtolower('the code under test');
+    Http::assertNothingSent();
+});

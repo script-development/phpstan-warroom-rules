@@ -39,6 +39,9 @@ final class ForbidBlindAssertNothingSentRuleTest extends RuleTestCase
             [self::NO_PLAIN_FAKE, 82],
             [self::PLAIN_FAKE_FIRST, 96],
             [self::NO_PLAIN_FAKE, 109],
+            [self::NO_PLAIN_FAKE, 115],
+            [self::NO_PLAIN_FAKE, 128],
+            [self::NO_PLAIN_FAKE, 137],
         ]);
     }
 

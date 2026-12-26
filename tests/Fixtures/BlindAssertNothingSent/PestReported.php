@@ -109,3 +109,31 @@ describe('a group without a hook of its own', function(): void {
         Http::assertNothingSent();
     });
 });
+
+it('only defines a fake, as an arrow function', function(): void {
+    $later = static fn() => Http::fake();
+    Http::assertNothingSent();
+});
+
+it('only defines a fake, as a closure or a method', function(): void {
+    $later = function(): void {
+        Http::fake();
+    };
+    $object = new class {
+        public function fake(): void
+        {
+            Http::fake();
+        }
+    };
+    Http::assertNothingSent();
+});
+
+describe('a group whose hook only defines a fake', function(): void {
+    beforeEach(function(): void {
+        $this->later = fn() => Http::fake();
+    });
+
+    it('gets no fake from it', function(): void {
+        Http::assertNothingSent();
+    });
+});
