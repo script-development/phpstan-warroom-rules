@@ -15,8 +15,10 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Expression;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\FileNode;
@@ -45,7 +47,11 @@ use function str_starts_with;
  *
  * Its place matters. Laravel takes the first fake that answers, so a plain one
  * that comes before a patterned one switches the pattern off; that order is
- * reported as well.
+ * reported as well. Every `Http::fake()` also empties what was recorded so far,
+ * so one that runs after the code under test hides the request it should catch.
+ * The rule reports that only where the fake is the statement right before the
+ * assertion. In every other case it cannot tell where the tested code stands, so
+ * a fake placed too late passes.
  *
  * An assertion is judged inside a test: the closure given to `it()` or `test()`,
  * or a PHPUnit test method. The fakes that count are those in the test before
@@ -99,6 +105,17 @@ final class ForbidBlindAssertNothingSentRule implements Rule
                 continue;
             }
 
+            if (self::standsRightAfterAFake($assertion, $test)) {
+                $errors[] = RuleErrorBuilder::message(
+                    'This Http::assertNothingSent() can never fail: the Http::fake() right before it empties the record of sent requests. Put the fake before the code this test runs.',
+                )
+                    ->identifier('forbidBlindAssertNothingSent.emptiedRecord')
+                    ->line($assertion->getStartLine())
+                    ->build();
+
+                continue;
+            }
+
             $error = self::judge($assertion, [
                 ...self::setUpFakes($nodes, $test),
                 ...array_filter(
@@ -113,6 +130,22 @@ final class ForbidBlindAssertNothingSentRule implements Rule
         }
 
         return $errors;
+    }
+
+    /**
+     * Whether a statement that is an `Http::fake()` comes before the assertion and no other statement starts or ends between.
+     */
+    private static function standsRightAfterAFake(StaticCall $assertion, Node $test): bool
+    {
+        $before = $assertion->getStartFilePos();
+        $fakes = self::httpCalls([$test], self::FAKE_METHOD);
+        $statements = new NodeFinder()->findInstanceOf([$test], Stmt::class);
+
+        return array_any($statements, static fn(Stmt $fake): bool => $fake instanceof Expression
+            && in_array($fake->expr, $fakes, true)
+            && $fake->getEndFilePos() < $before
+            && !array_any($statements, static fn(Stmt $other): bool => ($other->getStartFilePos() > $fake->getEndFilePos() && $other->getStartFilePos() < $before)
+                || ($other->getEndFilePos() > $fake->getEndFilePos() && $other->getEndFilePos() < $before)));
     }
 
     /**
@@ -140,7 +173,7 @@ final class ForbidBlindAssertNothingSentRule implements Rule
         }
 
         return RuleErrorBuilder::message(
-            'Http::assertNothingSent() can pass while a request was sent: only a plain Http::fake() records every request. Add Http::fake() to this test, after its patterned fakes and before the code it tests: Laravel takes the first fake that answers.',
+            'Http::assertNothingSent() can pass while a request was sent: only a plain Http::fake() records every request. Add Http::fake() to this test, after its patterned fakes, because Laravel takes the first fake that answers, and before the code the test runs, because a fake empties the record.',
         )
             ->identifier('forbidBlindAssertNothingSent.noPlainFake')
             ->line($assertion->getStartLine())

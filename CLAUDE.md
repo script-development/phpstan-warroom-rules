@@ -51,7 +51,7 @@ Composer package distributing war-room-doctrine PHPStan rules across `script-dev
 | `ForbidArrayFillableModelRule` | ADR-0019 | `forbidArrayFillableModel.massAssignmentDeclared` | v0.15.0 |
 | `ForbidPreviousExceptionChainRule` | NEN 7510 / AVG | `forbidPreviousExceptionChain.chained` | v0.15.0 |
 | `ForbidDeadCommandParametersRule` | War-room §Explicit over implicit (#1) | `forbidDeadCommandParameters.neverRegistered` | v0.15.0 |
-| `ForbidBlindAssertNothingSentRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidBlindAssertNothingSent.noPlainFake` / `.plainFakeFirst` | Unreleased |
+| `ForbidBlindAssertNothingSentRule` | War-room §The Claim Gate — Choose the assertion that can fail | `forbidBlindAssertNothingSent.noPlainFake` / `.plainFakeFirst` / `.emptiedRecord` | Unreleased |
 | `ConnectionTransactionReturnTypeExtension` | (type extension, no rule) | — | v0.1.0 |
 
 What each rule flags, and why, is in its class docblock and the README. What neither holds:

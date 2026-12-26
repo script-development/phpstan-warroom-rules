@@ -24,6 +24,7 @@ describe('a group with a hook', function(): void {
 
 it('fakes plainly', function(): void {
     Http::fake();
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
@@ -31,17 +32,20 @@ it('fakes plainly after its patterns', function(): void {
     Http::preventStrayRequests();
     Http::fake(['api.example.test/*' => 1]);
     Http::fake();
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
     Http::fake(['later.example.test/*' => 1]);
 });
 
 it('fakes every url by name', function(): void {
     Http::fake(['api.example.test/*' => 1, '*' => 2]);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
 it('fakes with null', function(): void {
     Http::fake(null);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 

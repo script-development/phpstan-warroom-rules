@@ -18,11 +18,13 @@ test('prevents stray requests only', function(): void {
 
 it('fakes one host', function(): void {
     Http::fake(['api.example.test/*' => 1]);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
 it('fakes with a closure', function(): void {
     Http::fake(fn(): ?int => null);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
@@ -36,6 +38,7 @@ it('fakes only after the assertion', function(): void {
 it('puts the plain fake first', function(): void {
     Http::fake();
     Http::fake(['api.example.test/*' => 1]);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
@@ -52,6 +55,7 @@ it('fakes a list that is spread or named', function(array $fakes): void {
     Http::fake(OTHER);
     Http::fake(['x' => 1, ...$fakes]);
     Http::fake([$fakes]);
+    mb_strtolower('the code under test');
     Http::assertNothingSent();
 });
 
@@ -62,12 +66,14 @@ describe('a group with a hook', function(): void {
 
     it('has patterns of its own, which the hook switches off', function(): void {
         Http::fake(['api.example.test/*' => 1]);
+        mb_strtolower('the code under test');
         Http::assertNothingSent();
     });
 
     it('puts a second plain fake after them, too late', function(): void {
         Http::fake(['api.example.test/*' => 1]);
         Http::fake();
+        mb_strtolower('the code under test');
         Http::assertNothingSent();
     });
 });

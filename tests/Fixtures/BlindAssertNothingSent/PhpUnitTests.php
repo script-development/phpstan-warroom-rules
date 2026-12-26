@@ -33,6 +33,7 @@ final class WithoutSetUpTest extends TestCase
     public function test_fakes_plainly(): void
     {
         Http::fake();
+        mb_strtolower('the code under test');
         Http::assertNothingSent();
     }
 
@@ -61,6 +62,7 @@ final class WithSetUpTest extends TestCase
     public function testHasPatternsSetUpSwitchesOff(): void
     {
         Http::fake(['api.example.test/*' => 1]);
+        mb_strtolower('the code under test');
         Http::assertNothingSent();
     }
 
