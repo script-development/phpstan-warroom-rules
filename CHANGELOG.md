@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `ForbidBlindAssertNothingSentRule` — new rule, identifiers `forbidBlindAssertNothingSent.noPlainFake`, `.plainFakeFirst` and `.emptiedRecord`. Reports `Http::assertNothingSent()` in a Pest or PHPUnit test when no plain `Http::fake()` runs before it in the test, in a `beforeEach()` around it or in its class's `setUp()`. Without any fake Laravel records nothing, so the assertion passes whatever is sent; a fake for certain hosts misses a stray request whose exception the app swallows. Laravel takes the first fake that answers, so a plain fake before a patterned one switches it off, and that order is reported too. A fake also empties what was recorded so far, so one that is the statement right before the assertion is reported; one placed too late with a statement between is not seen. Measured on 2026-12-26 at each consumer's `development` head: emmie 24, kendo 1, lokalekeuze 34, entreezuil 6 and medialab 5, all `noPlainFake`. A consumer that analyses `tests/` with a config of its own adds the rule there; one whose PHPStan leaves `tests/` out sees nothing until it does (PWR-0064). **Versioning:** 0.x minor (new rule).
+
 ### Changed
 
 - `LogRuleTest` analyses `ReadsAuditLog.php`: on a log, a method outside the rule's lists (`refresh()`, `AuditLog::query()`) and a method name held in a variable, on an instance and statically, and expects nothing. Four of `LogRule`'s seven mutants that escaped the full run on `main` at `bf26e4f` now turn it red: the two name checks' `||` turned `&&`, and the `return []` after each removed. The other three swap `mb_stripos` / `mb_strtolower` for their byte forms, which can't change the result: the `'logs'` check is covered by `'Log'`; only an ASCII method name from the rule's lists reaches the lower-casing; and no character but `l`, `o` and `g` themselves case-folds to them, so `'Log'` matches the same names byte-wise (read from Unicode's case folding, not measured) (PWR-0017). **Versioning:** none.

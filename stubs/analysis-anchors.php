@@ -97,3 +97,8 @@ namespace Illuminate\Console\Attributes;
 
 // `ForbidDeadCommandParametersRule` names it, as above.
 final class Signature {}
+
+namespace PHPUnit\Framework\Attributes;
+
+// `ForbidBlindAssertNothingSentRule` names it; `phpunit/phpunit` is a dev dependency only.
+final class Test {}
