@@ -11,9 +11,6 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 
-/**
- * Runs `bin/dead-code-gate` as an app does, on a repository with a base commit and a change.
- */
 final class DeadCodeGateTest extends TestCase
 {
     private const string PACKAGE = __DIR__ . '/../../..';

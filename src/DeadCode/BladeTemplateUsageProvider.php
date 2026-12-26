@@ -34,7 +34,7 @@ use function str_ends_with;
 /**
  * Marks the members that a Blade template names. PHPStan does not read
  * templates, and view data often passes through an array that has lost its
- * types, so the name decides: `$parties->address` marks every `$address`, and
+ * types, so the name decides: `$customer->address` marks every `$address`, and
  * `Contact::PHONE` that of every class `Contact`.
  */
 final class BladeTemplateUsageProvider implements MemberUsageProvider

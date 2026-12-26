@@ -13,9 +13,6 @@ use ScriptDevelopment\PhpstanWarroomRules\DeadCode\Gate\NewDeadCode;
 
 use function dirname;
 
-/**
- * Hands the gate PHPStan reports written here, so each says exactly which member is dead.
- */
 final class NewDeadCodeTest extends TestCase
 {
     private const string OLD = <<<'PHP'

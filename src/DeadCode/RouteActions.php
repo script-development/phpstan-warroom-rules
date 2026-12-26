@@ -9,9 +9,6 @@ use PHPStan\Type\Type;
 
 use function explode;
 
-/**
- * The controller methods that a route's action argument names.
- */
 final class RouteActions
 {
     /** @var array<string, int> route method => position of its action argument */
