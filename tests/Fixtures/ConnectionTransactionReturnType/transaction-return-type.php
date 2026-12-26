@@ -108,4 +108,18 @@ final class LegacyAnnotatedCaller
 
         assertType('string|null', $result);
     }
+
+    public function withoutACallback(LegacyAnnotatedConnection $connection): void
+    {
+        // No argument, so nothing to read a return type from: the extension
+        // declines and the declared `mixed` stands.
+        assertType('mixed', $connection->transaction());
+    }
+
+    public function withSomethingNotCallable(LegacyAnnotatedConnection $connection, int $attempts): void
+    {
+        // The argument is not a callable, so the extension declines and the
+        // declared `mixed` stands.
+        assertType('mixed', $connection->transaction($attempts));
+    }
 }

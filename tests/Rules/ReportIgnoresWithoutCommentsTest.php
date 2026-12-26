@@ -47,6 +47,23 @@ final class ReportIgnoresWithoutCommentsTest extends PHPStanTestCase
         );
     }
 
+    /**
+     * PWR-0034. A reason covers only the identifier it follows: in
+     * `@phpstan-ignore a (reason), b` the bare `b` is reported. PHPStan then
+     * drops the whole directive, so `a`'s error comes back as well as `b`'s.
+     */
+    public function testAMixedIgnoreReportsTheBareIdentifierAndStopsSuppressingTheLine(): void
+    {
+        self::assertSame(
+            [
+                '9 constant.notFound: Constant UNDEFINED_FIXTURE_CONSTANT not found.',
+                '9 ' . self::NOT_FOUND,
+                '9 ignore.noComment: Ignore with identifier constant.notFound has no comment.',
+            ],
+            $this->errors('IgnoreMixedReasons.php'),
+        );
+    }
+
     public function testAnIgnoreWithAReasonSuppressesOnTheSameLineAndFromTheLineAbove(): void
     {
         self::assertSame([], $this->errors('IgnoreWithReason.php'));
