@@ -109,11 +109,14 @@ final class Reader
     }
 }
 
-(new Reader)->read(...app()->make(Handed::class));
-Dispatched::dispatch();
-echo OnlyStatic::name();
-array_map(static function(InClosure $one): void { var_dump($one); }, []);
-array_map(static fn(InArrow $one): bool => $one instanceof InArrow, []);
+function start(): void
+{
+    (new Reader)->read(...app()->make(Handed::class));
+    Dispatched::dispatch();
+    echo OnlyStatic::name();
+    array_map(static function(InClosure $one): void { var_dump($one); }, []);
+    array_map(static fn(InArrow $one): bool => $one instanceof InArrow, []);
+}
 
 namespace App\Policies\DeadCode;
 
