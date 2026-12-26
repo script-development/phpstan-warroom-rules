@@ -717,7 +717,7 @@ Run it over the config's `paths`: the detector judges a member by every use in t
 vendor/bin/dead-code-gate HEAD^1 dead-code-gate.neon --memory-limit=1G
 ```
 
-The config includes the two files above and names the `paths`, without the app's `phpstan.neon`: any error that is not the detector's stops the gate. PHPStan runs on the head only. A finding fails the change when its class member did not exist at the merge base. A member that moved with its file, or whose class got another name, passes, and so does one that lost its last caller. A dead method of an interface is reported on the classes behind it.
+The config includes the two files above and names the `paths`, without the app's `phpstan.neon`: any error that is not the detector's stops the gate. PHPStan runs on the head only. A finding fails the change when its class member did not exist at the merge base. A member that moved with its file, or whose class got another name, passes, and so does one that lost its last caller. A dead method or property of an interface is reported on the classes behind it, a dead constant on the interface.
 
 | Exit | Meaning |
 |---|---|

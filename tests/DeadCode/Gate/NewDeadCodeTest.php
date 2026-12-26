@@ -77,6 +77,23 @@ final class NewDeadCodeTest extends TestCase
         ], $added);
     }
 
+    public function testAMemberIsNewBesideAnOldOneOfAnotherKind(): void
+    {
+        $this->write('app/Counter.php', '<?php namespace App; class Counter { const Total = 1; public int $size = 1; public int $Limit = 1; public function count(): int { return 1; } }');
+        $this->commit();
+        $this->write('app/Counter.php', '<?php namespace App; class Counter { const Total = 1; const Limit = 1; public int $size = 1; public int $Limit = 1; public int $count = 1; public int $Total = 1; public function count(): int { return 1; } public function size(): int { return 1; } }');
+        $this->commit();
+
+        $added = NewDeadCode::since('HEAD^1')->in($this->report(['app/Counter.php' => [
+            'Unused App\Counter::Total', 'Property App\Counter::$size is never read', 'Unused App\Counter::count',
+            'Property App\Counter::$count is never read', 'Property App\Counter::$Total is never read', 'Unused App\Counter::size', 'Unused App\Counter::Limit',
+        ]]));
+
+        self::assertSame([
+            'Property App\Counter::$count is never read', 'Property App\Counter::$Total is never read', 'Unused App\Counter::size', 'Unused App\Counter::Limit',
+        ], array_column($added, 'message'));
+    }
+
     public function testAMovedFileAndARenamedClassKeepTheirOldMembers(): void
     {
         $this->write('app/Deep/Older.php', str_replace(['namespace App;', 'class Old'], ['namespace App\Deep;', 'class Older'], self::OLD));
@@ -200,18 +217,19 @@ final class NewDeadCodeTest extends TestCase
         self::assertSame(['app/Fresh.php'], array_column($added, 'file'));
     }
 
-    public function testAnInterfaceIsLeftOutAndATraitIsReadBehindItsUser(): void
+    public function testAnInterfaceIsLeftOutButItsConstantsAndATraitIsReadBehindItsUser(): void
     {
         $this->write('app/Shapes.php', '<?php namespace App; interface Shape {} final class Square {} trait Sides {}');
         $this->commit();
 
         $added = NewDeadCode::since('HEAD^1')->in($this->report([
-            'app/Shapes.php' => ['Unused App\Shape::area', 'Unused App\Square::area'],
+            'app/Shapes.php' => ['Unused App\Shape::area', 'Unused App\Square::area', 'Property App\Shape::$name is never read', 'Unused App\Shape::Corners'],
             'app/Shapes.php (in context of class App\Square)' => ['Unused App\Sides::count'],
         ]));
 
         self::assertSame([
             ['file' => 'app/Shapes.php', 'line' => 2, 'message' => 'Unused App\Square::area'],
+            ['file' => 'app/Shapes.php', 'line' => 4, 'message' => 'Unused App\Shape::Corners'],
             ['file' => 'app/Shapes.php', 'line' => 1, 'message' => 'Unused App\Sides::count'],
         ], $added);
     }
@@ -267,7 +285,12 @@ final class NewDeadCodeTest extends TestCase
 
         foreach ($findings as $path => $messages) {
             foreach ($messages as $index => $message) {
-                $files["{$this->repository}/{$path}"]['messages'][] = ['message' => $message, 'line' => $index + 1, 'identifier' => 'shipmonk.deadMethod'];
+                $identifier = match (true) {
+                    str_contains($message, '$') => 'shipmonk.deadProperty.neverRead',
+                    preg_match('/::[A-Z]/', $message) === 1 => 'shipmonk.deadConstant',
+                    default => 'shipmonk.deadMethod',
+                };
+                $files["{$this->repository}/{$path}"]['messages'][] = ['message' => $message, 'line' => $index + 1, 'identifier' => $identifier];
             }
         }
 

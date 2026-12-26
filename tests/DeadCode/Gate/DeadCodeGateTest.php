@@ -202,17 +202,19 @@ final class DeadCodeGateTest extends TestCase
         self::assertStringContainsString("page.blade.php can't be read", $output);
     }
 
-    public function testAnInterfaceNobodyCallsFailsOnItsClass(): void
+    public function testAnInterfaceNobodyUsesFailsOnItsClassAndItsConstants(): void
     {
-        $this->write('app/Point.php', '<?php namespace App; interface Point { public function run(): int; }');
-        $this->write('app/First.php', '<?php namespace App; final class First implements Point { public function run(): int { return 1; } }');
-        $this->write('main.php', '<?php echo App\Old::used(); new App\First;');
+        $this->write('app/Point.php', '<?php namespace App; interface Point { const int USED = 1; const int UNUSED = 2; public string $name { get; } public function run(): int; }');
+        $this->write('app/First.php', '<?php namespace App; final class First implements Point { public string $name = "a"; public function run(): int { return 1; } }');
+        $this->write('main.php', '<?php echo App\Old::used(), (new App\First)->name, App\First::USED;');
         $this->commit();
 
         [$status, $output] = $this->gate();
 
         self::assertSame(1, $status, $output);
         self::assertStringContainsString('Unused App\First::run', $output);
+        self::assertStringContainsString('Unused App\Point::UNUSED', $output);
+        self::assertStringContainsString('2 new and unused', $output);
     }
 
     public function testADetectorThatReportsNothingFailsAsBroken(): void
