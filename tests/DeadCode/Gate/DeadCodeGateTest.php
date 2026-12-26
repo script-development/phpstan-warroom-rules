@@ -91,6 +91,11 @@ final class DeadCodeGateTest extends TestCase
         self::assertSame(1, $status, $output);
         self::assertStringContainsString('Unused App\Old::added', $output);
         self::assertStringNotContainsString('alreadyDead', $output);
+
+        [$status, $output] = $this->gate(inActions: 'true');
+
+        self::assertSame(1, $status, $output);
+        self::assertStringContainsString('::error file=app/Old.php,line=9,title=Dead code::Unused App\Old::added', $output);
     }
 
     /**
@@ -197,9 +202,9 @@ final class DeadCodeGateTest extends TestCase
     /**
      * @return array{int, string}
      */
-    private function gate(string $base = 'HEAD^1', string $config = 'gate.neon'): array
+    private function gate(string $base = 'HEAD^1', string $config = 'gate.neon', string $inActions = ''): array
     {
-        return $this->shell(PHP_BINARY . ' ' . escapeshellarg((string) realpath(self::PACKAGE . '/bin/dead-code-gate')) . " {$base} {$config}");
+        return $this->shell("GITHUB_ACTIONS={$inActions} " . PHP_BINARY . ' ' . escapeshellarg((string) realpath(self::PACKAGE . '/bin/dead-code-gate')) . " {$base} {$config}");
     }
 
     private function commit(): void
