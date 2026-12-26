@@ -47,9 +47,37 @@ final class ForbidNegatedMultiValueExpectationRuleTest extends RuleTestCase
         $this->analyse([self::FIXTURES . 'NotReported.php'], []);
     }
 
+    public function testReportsAValueInTheSecondPlaceOfANegatedToHaveKeyOrToHaveProperty(): void
+    {
+        $this->analyse(
+            [self::FIXTURES . 'ValueInSecondPlace.php'],
+            [
+                [self::secondPlace('toHaveKey', 'key'), 11],
+                [self::secondPlace('toHaveProperty', 'property'), 12],
+                [self::secondPlace('toHaveKey', 'key'), 13],
+                [self::secondPlace('toHaveKey', 'key'), 14],
+                [self::secondPlace('ToHaveKey', 'key'), 15],
+                [self::secondPlace('toHaveKey', 'key'), 16],
+                [self::secondPlace('toHaveKey', 'key'), 17],
+                [self::secondPlace('toHaveKey', 'key'), 18],
+                [self::secondPlace('toHaveKey', 'key'), 19],
+                [self::secondPlace('toHaveKey', 'key'), 23],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new ForbidNegatedMultiValueExpectationRule;
+    }
+
+    private static function secondPlace(string $written, string $what): string
+    {
+        return sprintf(
+            'A negated %1$s() with a second argument passes while the %2$s is there: Pest reads that argument as the value it holds. Drop it, or give an explanation by name (message: \'<explanation>\'). To refuse one value only, read the value and negate that: expect($value)->not->toBe(<value>).',
+            $written,
+            $what,
+        );
     }
 
     private static function message(string $written, string $single): string

@@ -81,6 +81,16 @@ namespace Pest\Mixins {
             return $this;
         }
 
+        public function toHaveKey(int|string $key, mixed $value = null, string $message = ''): self
+        {
+            return $this;
+        }
+
+        public function toHaveProperty(string $name, mixed $value = null, string $message = ''): self
+        {
+            return $this;
+        }
+
         public function toBeArray(string $message = ''): self
         {
             return $this;
