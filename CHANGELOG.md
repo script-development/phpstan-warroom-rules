@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Package lock: `nette/utils` 4.1.6 → 4.1.7, for PKSA-n1cr-865k-z8y6; `egulias/email-validator` to 4.0.7, for PKSA-q5t3-8g8c-p7t9 and PKSA-vkg8-98zx-4wms; `league/commonmark` to 2.12.0, for PKSA-xfng-ksst-nh51. `composer.json`'s requirements are unchanged, so consumers resolve as before. **Versioning:** none.
+
 ## [0.16.0] — 2026-12-26
 
 **Release as a whole: 0.x MINOR, with new errors.** Consumers adopt it by moving their pin to `^0.16`. One new rule, `ForbidBlindAssertNothingSentRule`, and a wider `ForbidNegatedMultiValueExpectationRule`; both report in tests only, so a consumer whose PHPStan leaves `tests/` out sees nothing new until it analyses them. `vendor/bin/dead-code-gate` is new and runs only where a consumer calls it, and the opt-in `dead-code.neon` reports less. Summed from the entries below, measured on 2026-12-26 at each consumer's `development` head with `tests/` analysed: lokalekeuze 37 new errors, emmie 24, medialab 7, entreezuil 6, kendo 1.
